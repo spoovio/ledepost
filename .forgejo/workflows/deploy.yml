@@ -22,10 +22,31 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Publish to Codeberg Pages
+      - name: Publish to ledepost.com
+        uses: https://codeberg.org/git-pages/action@v2
+        with:
+          site: http://ledepost.com/
+          server: codeberg.page
+          token: ${{ forge.token }}
+          source: dist/
+
+      - name: Publish to test.ledepost.com
         uses: https://codeberg.org/git-pages/action@v2
         with:
           site: https://test.ledepost.com/
           server: codeberg.page
           token: ${{ forge.token }}
           source: dist/
+
+      - name: Prepare www redirect
+        run: |
+          mkdir -p www-redirect
+          echo '/*  https://ledepost.com/:splat  301' > www-redirect/_redirects
+
+      - name: Publish www.ledepost.com (redirects to ledepost.com)
+        uses: https://codeberg.org/git-pages/action@v2
+        with:
+          site: http://www.ledepost.com/
+          server: codeberg.page
+          token: ${{ forge.token }}
+          source: www-redirect/
