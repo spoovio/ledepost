@@ -31,3 +31,7 @@ supabase link --project-ref rnjnkhsngbsniankdilc
 supabase db push
 supabase functions deploy <name>
 ```
+
+## Licence
+
+Copyright © 2026 Ledepost. Licensed under the GNU Affero General Public License v3.0 — see `LICENSE`. The Ledepost name and logo are not covered by this licence.
