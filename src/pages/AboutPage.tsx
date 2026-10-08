@@ -44,20 +44,6 @@ function FeedbackForm({
       toast.error(error.message);
       return;
     }
-    supabase.functions
-      .invoke("send-transactional-email", {
-        body: {
-          templateName: "feedback-notification",
-          idempotencyKey: `feedback-${user?.id ?? "anon"}-${Date.now()}`,
-          templateData: {
-            message: message.trim(),
-            fromEmail: fromEmail ?? "anonymous",
-            userId: user?.id ?? null,
-            submittedAt: new Date().toISOString(),
-          },
-        },
-      })
-      .catch((err) => console.error("feedback email failed", err));
     setSubmitting(false);
     toast.success("Thanks for your feedback!");
     setMessage("");
