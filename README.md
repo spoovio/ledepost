@@ -24,13 +24,21 @@ Every push to `main` builds the site and publishes `dist/` to Codeberg Pages via
 
 ## Backend
 
-Database changes live in `supabase/migrations`, edge functions in `supabase/functions`. Deploy them with the Supabase CLI:
+Database changes live in `supabase/migrations`, edge functions in `supabase/functions`.
 
-```sh
-supabase link --project-ref rnjnkhsngbsniankdilc
-supabase db push
-supabase functions deploy <name>
-```
+**Deploying functions:** on Codeberg go to Actions → "Deploy Supabase functions" → Run workflow, and list the functions to deploy. It needs the repo secret `SUPABASE_ACCESS_TOKEN` (a personal access token from supabase.com/dashboard/account/tokens).
+
+### Email (Brevo)
+
+- `auth-email-hook` — Supabase Auth "Send Email" hook: sign-up, password reset, magic link, invite, email change, re-authentication.
+- `send-transactional-email` — app emails such as the feedback notification (templates in `_shared/transactional-email-templates`).
+- `handle-email-unsubscribe` — unsubscribe links.
+
+Edge Function secrets (Supabase → Edge Functions → Secrets): `BREVO_API_KEY`, `SEND_EMAIL_HOOK_SECRET`. Emails are sent from `noreply@ledepost.com`, which must be an authenticated domain in Brevo.
+
+### Hosting notes
+
+ledepost.com points at Codeberg Pages with A `217.197.84.141` and AAAA `2a0a:4580:103f:c0de::2` (set at Papaki). Codeberg may change these addresses — watch their announcements.
 
 ## Licence
 
