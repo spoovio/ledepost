@@ -25,7 +25,7 @@ jobs:
       - name: Publish to Codeberg Pages
         uses: https://codeberg.org/git-pages/action@v2
         with:
-          site: http://test.ledepost.com/
+          site: https://test.ledepost.com/
           server: codeberg.page
           token: ${{ forge.token }}
           source: dist/
