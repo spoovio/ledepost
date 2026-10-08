@@ -1,5 +1,4 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import DesktopFeedPage from "./DesktopFeedPage";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -24,7 +23,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { STORY_CATEGORIES, CATEGORY_LABELS, type StoryCategory } from "@/lib/categories";
 
 export default function FeedPage() {
   const isDesktop = useIsDesktop();
@@ -41,36 +39,10 @@ function MobileFeedPage() {
   const [open, setOpen] = useState(false);
   const [followingOnly, setFollowingOnly] = useState(false);
   const [location, setLocation] = useState<string>("all");
-  const [searchParams, setSearchParams] = useSearchParams();
-  const urlCategory = searchParams.get("category");
-  const initialCategory: StoryCategory | "all" =
-    urlCategory && (STORY_CATEGORIES as readonly string[]).includes(urlCategory)
-      ? (urlCategory as StoryCategory)
-      : "all";
-  const [category, setCategory] = useState<StoryCategory | "all">(initialCategory);
   const [sortMode, setSortMode] = useSortPreference();
   const [visibleCount, setVisibleCount] = useState(20);
   const [showPaywalled, setShowPaywalled] = useState(true);
   const feedContainerRef = useRef<HTMLDivElement>(null);
-
-  // Keep state in sync when the URL ?category= changes (e.g. clicking a chip elsewhere)
-  useEffect(() => {
-    const next: StoryCategory | "all" =
-      urlCategory && (STORY_CATEGORIES as readonly string[]).includes(urlCategory)
-        ? (urlCategory as StoryCategory)
-        : "all";
-    setCategory(next);
-    // Scroll feed to top when category changes via URL
-    feedContainerRef.current?.scrollTo({ top: 0 });
-  }, [urlCategory]);
-
-  const updateCategory = (c: StoryCategory | "all") => {
-    setCategory(c);
-    const next = new URLSearchParams(searchParams);
-    if (c === "all") next.delete("category");
-    else next.set("category", c);
-    setSearchParams(next, { replace: true });
-  };
 
   const locations = useMemo(() => {
     const set = new Set<string>();
@@ -106,9 +78,6 @@ function MobileFeedPage() {
     }
     if (location !== "all") {
       base = base.filter((s) => newsroomLocationById.get(s.newsroomId) === location);
-    }
-    if (category !== "all") {
-      base = base.filter((s) => s.categories.includes(category));
     }
     if (!showPaywalled) {
       base = base.filter((s) => !paywalledByNewsroomId.get(s.newsroomId));
@@ -162,12 +131,12 @@ function MobileFeedPage() {
       }
     }
     return result;
-  }, [range, followingOnly, followedSnapshot, stories, sortMode, location, category, showPaywalled, paywalledByNewsroomId]);
+  }, [range, followingOnly, followedSnapshot, stories, sortMode, location, showPaywalled, paywalledByNewsroomId]);
 
 
   useEffect(() => {
     setVisibleCount(20);
-  }, [range, followingOnly, sortMode, location, category, showPaywalled]);
+  }, [range, followingOnly, sortMode, location, showPaywalled]);
 
   useEffect(() => {
     const el = feedContainerRef.current;
@@ -244,45 +213,11 @@ function MobileFeedPage() {
                 aria-label="Show paywalled stories"
               />
             </div>
-            <Tabs defaultValue="category">
-              <TabsList className="grid w-full grid-cols-3 mb-3">
-                <TabsTrigger value="category">Category</TabsTrigger>
+            <Tabs defaultValue="location">
+              <TabsList className="grid w-full grid-cols-2 mb-3">
                 <TabsTrigger value="location">Location</TabsTrigger>
                 <TabsTrigger value="time">Time</TabsTrigger>
               </TabsList>
-
-              <TabsContent value="category" className="mt-0">
-                <div className="flex flex-col gap-1 max-h-72 overflow-y-auto">
-                  <button
-                    onClick={() => {
-                      updateCategory("all");
-                      setOpen(false);
-                    }}
-                    className={cn(
-                      "text-left text-sm px-2 py-1.5 rounded hover:bg-accent",
-                      category === "all" && "bg-accent text-accent-foreground font-medium"
-                    )}
-                  >
-                    All categories
-                  </button>
-                  {STORY_CATEGORIES.filter((c) => stories.some((s) => s.categories.includes(c))).map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => {
-                        updateCategory(c);
-                        setOpen(false);
-                      }}
-                      className={cn(
-                        "text-left text-sm px-2 py-1.5 rounded hover:bg-accent",
-                        category === c && "bg-accent text-accent-foreground font-medium"
-                      )}
-                    >
-                      {CATEGORY_LABELS[c]}
-                    </button>
-                  ))}
-                </div>
-              </TabsContent>
-
 
               <TabsContent value="time" className="space-y-3 mt-0">
                 <div className="space-y-1">

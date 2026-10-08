@@ -5,8 +5,6 @@ import { useUpdatesData } from "@/hooks/useUpdatesData";
 import { Link } from "react-router-dom";
 import SummaryDialog from "@/components/SummaryDialog";
 import TranslatedText from "@/components/TranslatedText";
-import CategoryChips from "@/components/CategoryChips";
-import { CATEGORY_LABELS, STORY_CATEGORIES, type StoryCategory } from "@/lib/categories";
 import { formatDate, cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
@@ -19,17 +17,12 @@ export default function SearchPage() {
 
   const results = useMemo(() => {
     const q = query.toLowerCase().trim();
-    if (!q) return { matchedStories: [], matchedNewsrooms: [], matchedUpdates: [], matchedCategories: [] as StoryCategory[] };
-    const matchedCategories = STORY_CATEGORIES.filter((c) =>
-      CATEGORY_LABELS[c].toLowerCase().includes(q) || c.includes(q)
-    );
-    const categorySet = new Set<string>(matchedCategories);
+    if (!q) return { matchedStories: [], matchedNewsrooms: [], matchedUpdates: [] };
     return {
       matchedStories: stories.filter(
         (s) =>
           s.title.toLowerCase().includes(q) ||
-          s.summary.toLowerCase().includes(q) ||
-          s.categories.some((c) => categorySet.has(c))
+          s.summary.toLowerCase().includes(q)
       ),
       matchedNewsrooms: newsrooms.filter(
         (n) =>
@@ -41,7 +34,6 @@ export default function SearchPage() {
           u.title.toLowerCase().includes(q) ||
           u.body.toLowerCase().includes(q)
       ),
-      matchedCategories,
     };
   }, [query, stories, newsrooms, updates]);
 
@@ -50,8 +42,7 @@ export default function SearchPage() {
     hasQuery &&
     results.matchedStories.length === 0 &&
     results.matchedUpdates.length === 0 &&
-    results.matchedNewsrooms.length === 0 &&
-    results.matchedCategories.length === 0;
+    results.matchedNewsrooms.length === 0;
 
   return (
     <div className={cn("min-h-[100dvh] pb-24 px-4 bg-background max-w-lg mx-auto", bannerVisible ? "lg:pt-[88px]" : "lg:pt-14")}>
@@ -76,7 +67,7 @@ export default function SearchPage() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Stories, updates, newsrooms, categories…"
+            placeholder="Stories, updates, newsrooms…"
             className="flex-1 bg-transparent outline-none font-mono text-[18px] tracking-tight text-foreground placeholder:text-muted-foreground/50"
           />
           {hasQuery && (
@@ -107,25 +98,6 @@ export default function SearchPage() {
 
       {/* Results */}
       <div className="px-5 mt-8 space-y-8">
-        {results.matchedCategories.length > 0 && (
-          <section>
-            <h2 className="text-[10px] tracking-[0.25em] uppercase text-primary mb-3">
-              Categories
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {results.matchedCategories.map((c) => (
-                <Link
-                  key={c}
-                  to={`/?category=${encodeURIComponent(c)}`}
-                  className="text-[11px] tracking-[0.15em] uppercase px-3 py-1.5 border border-primary/60 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
-                >
-                  {CATEGORY_LABELS[c]}
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
         {results.matchedNewsrooms.length > 0 && (
           <section>
             <h2 className="text-[10px] tracking-[0.25em] uppercase text-primary mb-3">
@@ -176,7 +148,6 @@ export default function SearchPage() {
                     <p className="text-[13px] text-foreground/70 leading-relaxed line-clamp-2 mb-2">
                       <TranslatedText text={s.summary} />
                     </p>
-                    <CategoryChips categories={s.categories} size="xs" className="mb-2" />
                     <span className="inline-flex items-center gap-1 text-[10px] tracking-[0.2em] uppercase text-primary">
                       Open summary →
                     </span>

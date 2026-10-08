@@ -1,10 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { classifyCategory, type StoryCategory } from "../_shared/categorize.ts";
 
-const VALID_CATEGORIES: StoryCategory[] = [
-  "environment", "health", "justice", "migration", "politics", "technology",
-];
 
 
 function normalizeUrl(input: string): string {
@@ -63,19 +59,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const newsroomId = body?.newsroom_id as string | undefined;
     const rawUrl = body?.url as string | undefined;
-    // Accept either `categories` (array) or legacy `category` (single string).
-    const rawCats = Array.isArray(body?.categories)
-      ? (body.categories as string[])
-      : body?.category
-        ? [body.category as string]
-        : [];
-    const categories = Array.from(new Set(rawCats)).filter((c): c is StoryCategory =>
-      VALID_CATEGORIES.includes(c as StoryCategory)
-    );
     if (!newsroomId || !rawUrl) return json({ error: "newsroom_id and url required" }, 400);
-    if (categories.length === 0) {
-      return json({ error: "at least one category required" }, 400);
-    }
     let parsed: URL;
     try { parsed = new URL(rawUrl); } catch { return json({ error: "Invalid URL" }, 400); }
 
@@ -191,11 +175,8 @@ Deno.serve(async (req: Request) => {
       source: "manual",
       added_by: user.id,
       published_at: publishedAt ?? new Date().toISOString(),
-      categories,
-      category: categories[0],
     });
     if (insErr) return json({ error: insErr.message }, 500);
-    void classifyCategory;
 
     return json({ success: true });
   } catch (e) {

@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import SummaryDialog from "@/components/SummaryDialog";
 import TranslatedText from "@/components/TranslatedText";
-import CategoryChips from "@/components/CategoryChips";
 import { formatDate, cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
@@ -123,7 +122,6 @@ export default function NewsroomPage() {
             <div key={s.id} className="p-4 rounded-lg bg-card border border-border">
               <h3 className="font-heading font-semibold text-sm mb-1"><TranslatedText text={s.title} /></h3>
               <p className="text-xs text-muted-foreground line-clamp-2 mb-2"><TranslatedText text={s.summary} /></p>
-              <CategoryChips categories={s.categories} size="xs" className="mb-2" />
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">
                   {formatDate(s.publishedAt)}

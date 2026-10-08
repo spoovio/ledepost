@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from "react";
-import { useSearchParams, Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Globe, Loader2, CalendarIcon, ArrowUp, Share2 } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
@@ -7,7 +7,6 @@ import { useFeedData } from "@/hooks/useFeedData";
 import { useUserData } from "@/hooks/useUserData";
 import { useAuth } from "@/hooks/useAuth";
 import { useSortPreference } from "@/hooks/useSortPreference";
-import { STORY_CATEGORIES, CATEGORY_LABELS, type StoryCategory } from "@/lib/categories";
 import { cn, formatDate, addUtm } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -46,13 +45,6 @@ export default function DesktopFeedPage() {
   const { stories, newsrooms, loading } = useFeedData();
   const userData = useUserData();
   const [sortMode, setSortMode] = useSortPreference();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const urlCategory = searchParams.get("category");
-  const initialCategory: StoryCategory | "all" =
-    urlCategory && (STORY_CATEGORIES as readonly string[]).includes(urlCategory)
-      ? (urlCategory as StoryCategory)
-      : "all";
-  const [category, setCategory] = useState<StoryCategory | "all">(initialCategory);
   const [followingOnly, setFollowingOnly] = useState(false);
   const [range, setRange] = useState<DateRange | undefined>();
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -87,27 +79,11 @@ export default function DesktopFeedPage() {
   const bannerVisible = usePrototypeBanner();
 
   useEffect(() => {
-    const next: StoryCategory | "all" =
-      urlCategory && (STORY_CATEGORIES as readonly string[]).includes(urlCategory)
-        ? (urlCategory as StoryCategory)
-        : "all";
-    setCategory(next);
-  }, [urlCategory]);
-
-  useEffect(() => {
     const onScroll = () => setShowBackToTop(window.scrollY > 400);
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  const updateCategory = (c: StoryCategory | "all") => {
-    setCategory(c);
-    const next = new URLSearchParams(searchParams);
-    if (c === "all") next.delete("category");
-    else next.set("category", c);
-    setSearchParams(next, { replace: true });
-  };
 
   const newsroomById = useMemo(() => {
     const map = new Map<string, (typeof newsrooms)[number]>();
@@ -126,9 +102,6 @@ export default function DesktopFeedPage() {
       const set = new Set(userData.followedNewsrooms);
       base = base.filter((s) => set.has(s.newsroomId));
     }
-    if (category !== "all") {
-      base = base.filter((s) => s.categories.includes(category));
-    }
     if (!showPaywalled) {
       base = base.filter((s) => !newsroomById.get(s.newsroomId)?.isPaywalled);
     }
@@ -146,13 +119,13 @@ export default function DesktopFeedPage() {
       );
     }
     return [...base].sort(() => Math.random() - 0.5);
-  }, [stories, followingOnly, userData.followedNewsrooms, category, showPaywalled, range, sortMode, newsroomById]);
+  }, [stories, followingOnly, userData.followedNewsrooms, showPaywalled, range, sortMode, newsroomById]);
 
   const PAGE_SIZE = 12;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [followingOnly, category, showPaywalled, range, sortMode]);
+  }, [followingOnly, showPaywalled, range, sortMode]);
   const visibleStories = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const hasMore = visibleCount < filtered.length;
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -178,36 +151,6 @@ export default function DesktopFeedPage() {
       <div className="mx-auto max-w-[1400px] grid grid-cols-[220px_minmax(0,1fr)_260px] gap-8 px-6 py-6">
         {/* LEFT RAIL */}
         <aside className="sticky top-20 self-start h-fit space-y-6">
-          <section>
-            <h3 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Categories</h3>
-            <ul className="space-y-1">
-              <li>
-                <button
-                  onClick={() => updateCategory("all")}
-                  className={cn(
-                    "w-full text-left px-2 py-1.5 text-sm transition-colors hover:bg-muted-foreground/15",
-                    category === "all" && "bg-muted-foreground/25 text-foreground font-medium"
-                  )}
-                >
-                  All stories
-                </button>
-              </li>
-              {STORY_CATEGORIES.filter((c) => stories.some((s) => s.categories.includes(c))).map((c) => (
-                <li key={c}>
-                  <button
-                    onClick={() => updateCategory(c)}
-                    className={cn(
-                      "w-full text-left px-2 py-1.5 text-sm transition-colors hover:bg-muted-foreground/15",
-                      category === c && "bg-muted-foreground/25 text-foreground font-medium"
-                    )}
-                  >
-                    {CATEGORY_LABELS[c]}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
           <section>
             <h3 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">View</h3>
             <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase">
@@ -257,7 +200,7 @@ export default function DesktopFeedPage() {
           )}
           <div className="flex items-baseline justify-between mb-6 border-b border-border pb-3">
             <h1 className="font-heading text-2xl font-semibold text-foreground">
-              {category === "all" ? "Latest stories" : CATEGORY_LABELS[category as StoryCategory]}
+              Latest stories
             </h1>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1">

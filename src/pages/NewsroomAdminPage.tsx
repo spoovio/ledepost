@@ -10,7 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { ArrowLeft, Search } from "lucide-react";
-import { STORY_CATEGORIES, CATEGORY_LABELS, type StoryCategory } from "@/lib/categories";
 import { cn, formatDate } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
@@ -31,7 +30,6 @@ interface Story {
   source: "auto" | "manual";
   is_hidden: boolean;
   published_at: string;
-  categories: StoryCategory[];
 }
 
 interface Update {
@@ -60,7 +58,6 @@ export default function NewsroomAdminPage() {
 
   // Add story form
   const [storyUrl, setStoryUrl] = useState("");
-  const [storyCategories, setStoryCategories] = useState<StoryCategory[]>([]);
   const [addingStory, setAddingStory] = useState(false);
 
   // Update form
@@ -97,7 +94,7 @@ export default function NewsroomAdminPage() {
       const [{ data: st }, { data: up }, { data: fc }] = await Promise.all([
         supabase
           .from("stories")
-          .select("id, title, url, source, is_hidden, published_at, category, categories")
+          .select("id, title, url, source, is_hidden, published_at")
           .eq("newsroom_id", nr.id)
           .order("published_at", { ascending: false })
           .limit(200),
@@ -116,8 +113,6 @@ export default function NewsroomAdminPage() {
           source: "auto" | "manual";
           is_hidden: boolean;
           published_at: string;
-          category: StoryCategory | null;
-          categories: StoryCategory[] | null;
         }>) ?? [];
       setStories(
         stRows.map((row) => ({
@@ -127,7 +122,6 @@ export default function NewsroomAdminPage() {
           source: row.source,
           is_hidden: row.is_hidden,
           published_at: row.published_at,
-          categories: row.categories && row.categories.length > 0 ? row.categories : row.category ? [row.category] : [],
         })),
       );
       setUpdates((up as Update[]) ?? []);
@@ -163,39 +157,20 @@ export default function NewsroomAdminPage() {
   const addStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newsroom) return;
-    if (storyCategories.length === 0) {
-      toast.error("Pick at least one category");
-      return;
-    }
     setAddingStory(true);
     try {
       const { data, error } = await supabase.functions.invoke("add-curated-story", {
-        body: { newsroom_id: newsroom.id, url: storyUrl, categories: storyCategories },
+        body: { newsroom_id: newsroom.id, url: storyUrl },
       });
       if (error) throw error;
       if (data && (data as { error?: string }).error) throw new Error((data as { error: string }).error);
       toast.success("Story added");
       setStoryUrl("");
-      setStoryCategories([]);
       load();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to add story");
     } finally {
       setAddingStory(false);
-    }
-  };
-
-  const toggleStoryCategory = async (s: Story, cat: StoryCategory) => {
-    const prev = s.categories;
-    const next = prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat];
-    setStories((p) => p.map((x) => (x.id === s.id ? { ...x, categories: next } : x)));
-    const { error } = await supabase
-      .from("stories")
-      .update({ categories: next, category: next[0] ?? null })
-      .eq("id", s.id);
-    if (error) {
-      setStories((p) => p.map((x) => (x.id === s.id ? { ...x, categories: prev } : x)));
-      toast.error(error.message);
     }
   };
 
@@ -362,31 +337,6 @@ export default function NewsroomAdminPage() {
                   onChange={(e) => setStoryUrl(e.target.value)}
                   required
                 />
-                <div>
-                  <div className="text-[11px] text-muted-foreground mb-1.5">Categories (pick one or more)</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {STORY_CATEGORIES.map((c) => {
-                      const on = storyCategories.includes(c);
-                      return (
-                        <button
-                          type="button"
-                          key={c}
-                          onClick={() =>
-                            setStoryCategories((prev) =>
-                              prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c],
-                            )
-                          }
-                          className={cn(
-                            "text-xs px-2 py-1 rounded border transition-colors",
-                            on ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-accent",
-                          )}
-                        >
-                          {CATEGORY_LABELS[c]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
                 <Button type="submit" disabled={addingStory} className="w-full">
                   {addingStory ? "Adding…" : "Add story"}
                 </Button>
@@ -434,26 +384,6 @@ export default function NewsroomAdminPage() {
                         {s.is_hidden ? "Unhide" : "Hide"}
                       </Button>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {STORY_CATEGORIES.map((c) => {
-                      const on = s.categories.includes(c);
-                      return (
-                        <button
-                          type="button"
-                          key={c}
-                          onClick={() => toggleStoryCategory(s, c)}
-                          className={cn(
-                            "text-[11px] px-2 py-0.5 rounded border transition-colors",
-                            on
-                              ? "bg-primary text-primary-foreground border-primary"
-                              : "border-border text-muted-foreground hover:bg-accent",
-                          )}
-                        >
-                          {CATEGORY_LABELS[c]}
-                        </button>
-                      );
-                    })}
                   </div>
                 </div>
               ))}

@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getAutoTranslateTarget, translate, getTranslationDisclaimer } from "@/lib/translate";
-import CategoryChips from "./CategoryChips";
 
 const handleShare = async (story: Story) => {
   const url = addUtm(story.url, "ledepost");
@@ -159,11 +158,6 @@ export default function SummaryDialog({ story, open, onOpenChange }: Props) {
             {getTranslationDisclaimer(targetLang)}
           </p>
         )}
-        <CategoryChips
-          categories={story.categories}
-          className="mt-3"
-          onNavigate={() => onOpenChange(false)}
-        />
 
 
         <div className="flex items-center gap-2 mt-5">

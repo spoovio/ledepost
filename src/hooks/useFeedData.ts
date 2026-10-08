@@ -21,7 +21,6 @@ export interface Story {
   updatedAt: string;
   createdAt: string;
   url: string;
-  categories: string[];
 }
 
 const FALLBACK_IMG = "/placeholder.svg";
@@ -57,7 +56,7 @@ function cleanText(s: string): string {
 async function fetchAll(): Promise<{ newsrooms: Newsroom[]; stories: Story[] }> {
   const [nrRes, stRes] = await Promise.all([
     supabase.from("newsrooms").select("id, slug, name, logo_url, location, description, website, is_paywalled"),
-    supabase.from("stories").select("id, slug, newsroom_id, title, summary, featured_image, published_at, updated_at, created_at, url, is_hidden, category, categories").eq("is_hidden", false).order("published_at", { ascending: false }),
+    supabase.from("stories").select("id, slug, newsroom_id, title, summary, featured_image, published_at, updated_at, created_at, url, is_hidden").eq("is_hidden", false).order("published_at", { ascending: false }),
   ]);
   const nrRows = nrRes.data ?? [];
   const stRows = stRes.data ?? [];
@@ -83,11 +82,6 @@ async function fetchAll(): Promise<{ newsrooms: Newsroom[]; stories: Story[] }> 
       updatedAt: s.updated_at ?? s.published_at,
       createdAt: (s as { created_at?: string }).created_at ?? s.published_at,
       url: s.url ?? "",
-      categories: (() => {
-        const row = s as { categories?: string[] | null; category?: string | null };
-        if (Array.isArray(row.categories) && row.categories.length > 0) return row.categories;
-        return row.category ? [row.category] : [];
-      })(),
     }));
   return { newsrooms, stories };
 }

@@ -1,6 +1,5 @@
 // Scrape newsroom posts from RSS feeds or sitemaps and upsert into `stories`.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { classifyCategoriesSmart } from "../_shared/categorize.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -494,9 +493,7 @@ Deno.serve(async (req) => {
         items = items.map((it) => map.get(it.url) ?? it);
       }
 
-      // Upsert stories in parallel for this newsroom. Don't include categories
-      // in the upsert (would overwrite owner-set values); set them in a
-      // follow-up update gated on the array still being empty.
+      // Upsert stories in parallel for this newsroom.
       const results = await Promise.allSettled(items.map(async (it) => {
         const slug = `${nr.slug}-${slugify(it.title)}`.slice(0, 120);
         const res = await supabase.from("stories").upsert({
@@ -508,17 +505,6 @@ Deno.serve(async (req) => {
           featured_image: it.featured_image,
           published_at: it.published_at,
         }, { onConflict: "newsroom_id,url" });
-        if (!res.error) {
-          const cats = await classifyCategoriesSmart(it.title, it.summary);
-          if (cats.length > 0) {
-            // Only apply when owner hasn't categorized: categories array is empty AND legacy single column is null.
-            await supabase.from("stories")
-              .update({ categories: cats, category: cats[0] })
-              .eq("newsroom_id", nr.id)
-              .eq("url", it.url)
-              .eq("categories", "{}");
-          }
-        }
         return res;
       }));
       r.inserted = results.filter((x) => x.status === "fulfilled" && !(x.value as { error: unknown }).error).length;

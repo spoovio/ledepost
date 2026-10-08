@@ -149,20 +149,6 @@ export default function AdminPage() {
     toast.success("Waitlist copied as CSV");
   };
 
-  const [backfilling, setBackfilling] = useState(false);
-  const runBackfill = async () => {
-    setBackfilling(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("categorize-backfill", { body: { limit: 200 } });
-      if (error) throw error;
-      toast.success(`Categorized ${data?.updated ?? 0} of ${data?.processed ?? 0} stories`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Backfill failed");
-    } finally {
-      setBackfilling(false);
-    }
-  };
-
   if (loading || isAdmin === null) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading…</div>;
   }
@@ -244,14 +230,6 @@ export default function AdminPage() {
             </div>
           ))}
         </div>
-      </section>
-      <section className="mt-8">
-        <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-3">
-          Categorization
-        </h2>
-        <Button size="sm" onClick={runBackfill} disabled={backfilling}>
-          {backfilling ? "Categorizing…" : "Re-categorize uncategorized stories"}
-        </Button>
       </section>
     </div>
   );
