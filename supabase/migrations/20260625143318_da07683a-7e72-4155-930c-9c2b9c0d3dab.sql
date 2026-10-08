@@ -1,0 +1,1 @@
+ALTER TABLE public.newsrooms ALTER COLUMN content_mode SET DEFAULT 'both'::public.content_mode;

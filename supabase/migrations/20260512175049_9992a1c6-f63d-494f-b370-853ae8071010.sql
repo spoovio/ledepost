@@ -1,0 +1,1 @@
+UPDATE public.newsrooms SET last_scraped_at = NULL WHERE slug = 'ftm';

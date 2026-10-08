@@ -1,0 +1,10 @@
+INSERT INTO public.newsrooms (slug, name, location, description, website, support_url, is_paywalled, feed_url, sitemap_url, article_url_pattern) VALUES
+('irpimedia', 'IrpiMedia', 'Italy', 'Italian investigative journalism on organized crime, environment and human rights.', 'https://irpimedia.irpi.eu/', 'https://irpimedia.irpi.eu/sostienici/', false, 'https://irpimedia.irpi.eu/feed/', NULL, NULL),
+('inside-story', 'Inside Story', 'Greece', 'Greek long-form investigative and explanatory journalism.', 'https://insidestory.gr/', 'https://insidestory.gr/subscribe', true, NULL, NULL, '/article/'),
+('apache', 'Apache', 'Belgium', 'Independent Flemish investigative news platform.', 'https://apache.be/', 'https://apache.be/word-lid', true, 'https://apache.be/feed/artikels', NULL, NULL),
+('bureau-investigates', 'The Bureau of Investigative Journalism', 'United Kingdom', 'Non-profit investigative newsroom based in London.', 'https://www.thebureauinvestigates.com/', 'https://www.thebureauinvestigates.com/donate', false, NULL, NULL, '/stories/'),
+('civio', 'Civio', 'Spain', 'Spanish non-profit investigating government accountability and transparency.', 'https://civio.es/en/', 'https://civio.es/en/donate/', false, NULL, NULL, '/en/'),
+('correctiv', 'Correctiv', 'Germany', 'German non-profit investigative newsroom.', 'https://correctiv.org/', 'https://correctiv.org/unterstuetzen/', false, 'https://correctiv.org/feed/', NULL, NULL),
+('denik-referendum', 'Deník Referendum', 'Czech Republic', 'Czech independent daily focusing on politics, society and culture.', 'https://denikreferendum.cz/', 'https://denikreferendum.cz/podpora', false, NULL, NULL, '/clanek/'),
+('disclose', 'Disclose', 'France', 'French investigative non-profit newsroom.', 'https://disclose.ngo/en/', 'https://disclose.ngo/en/page/support-us', false, NULL, NULL, '/en/article/'),
+('voxeurop', 'Voxeurop', 'Europe', 'Independent European media covering politics and current affairs across the EU.', 'https://voxeurop.eu/en/', 'https://voxeurop.eu/en/membership/', true, NULL, NULL, '/en/(?!tag|topic|author|membership|about)');

@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.delete_old_stories() FROM PUBLIC, anon, authenticated;

@@ -1,0 +1,569 @@
+import { useEffect, useState, useCallback, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { ArrowLeft, Search } from "lucide-react";
+import { STORY_CATEGORIES, CATEGORY_LABELS, type StoryCategory } from "@/lib/categories";
+import { cn, formatDate } from "@/lib/utils";
+import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
+
+const UPDATE_BODY_MAX = 300;
+
+interface Newsroom {
+  id: string;
+  name: string;
+  slug: string;
+  website: string | null;
+  content_mode: "auto" | "curated" | "both";
+}
+
+interface Story {
+  id: string;
+  title: string;
+  url: string | null;
+  source: "auto" | "manual";
+  is_hidden: boolean;
+  published_at: string;
+  categories: StoryCategory[];
+}
+
+interface Update {
+  id: string;
+  title: string;
+  body: string;
+  link_url: string | null;
+  created_at: string;
+  is_hidden: boolean;
+}
+
+export default function NewsroomAdminPage() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const [newsroom, setNewsroom] = useState<Newsroom | null>(null);
+  const [stories, setStories] = useState<Story[]>([]);
+  const [updates, setUpdates] = useState<Update[]>([]);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [followerCount, setFollowerCount] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState("stories");
+  const bannerVisible = usePrototypeBanner();
+
+  // Search
+  const [storySearch, setStorySearch] = useState("");
+  const [updateSearch, setUpdateSearch] = useState("");
+
+  // Add story form
+  const [storyUrl, setStoryUrl] = useState("");
+  const [storyCategories, setStoryCategories] = useState<StoryCategory[]>([]);
+  const [addingStory, setAddingStory] = useState(false);
+
+  // Update form
+  const [editingUpdate, setEditingUpdate] = useState<Update | null>(null);
+  const [updateTitle, setUpdateTitle] = useState("");
+  const [updateBody, setUpdateBody] = useState("");
+  const [updateLink, setUpdateLink] = useState("");
+  const [savingUpdate, setSavingUpdate] = useState(false);
+
+  useEffect(() => {
+    if (!loading && !user) navigate("/auth?redirect=/newsroom-admin", { replace: true });
+  }, [user, loading, navigate]);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setPageLoading(true);
+    const { data: membership } = await supabase
+      .from("newsroom_members")
+      .select("newsroom_id, is_owner")
+      .eq("user_id", user.id)
+      .eq("is_owner", true)
+      .maybeSingle();
+    if (!membership) {
+      setPageLoading(false);
+      return;
+    }
+    const { data: nr } = await supabase
+      .from("newsrooms")
+      .select("id, name, slug, website, content_mode")
+      .eq("id", membership.newsroom_id)
+      .maybeSingle();
+    setNewsroom(nr as Newsroom | null);
+    if (nr) {
+      const [{ data: st }, { data: up }, { data: fc }] = await Promise.all([
+        supabase
+          .from("stories")
+          .select("id, title, url, source, is_hidden, published_at, category, categories")
+          .eq("newsroom_id", nr.id)
+          .order("published_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("newsroom_updates")
+          .select("id, title, body, link_url, created_at, is_hidden")
+          .eq("newsroom_id", nr.id)
+          .order("created_at", { ascending: false }),
+        supabase.rpc("newsroom_follower_count", { _newsroom_id: nr.id }),
+      ]);
+      const stRows =
+        (st as Array<{
+          id: string;
+          title: string;
+          url: string | null;
+          source: "auto" | "manual";
+          is_hidden: boolean;
+          published_at: string;
+          category: StoryCategory | null;
+          categories: StoryCategory[] | null;
+        }>) ?? [];
+      setStories(
+        stRows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          url: row.url,
+          source: row.source,
+          is_hidden: row.is_hidden,
+          published_at: row.published_at,
+          categories: row.categories && row.categories.length > 0 ? row.categories : row.category ? [row.category] : [],
+        })),
+      );
+      setUpdates((up as Update[]) ?? []);
+      setFollowerCount(typeof fc === "number" ? fc : 0);
+    }
+    setPageLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const filteredStories = useMemo(() => {
+    const q = storySearch.trim().toLowerCase();
+    if (!q) return stories;
+    return stories.filter((s) => s.title.toLowerCase().includes(q));
+  }, [stories, storySearch]);
+
+  const filteredUpdates = useMemo(() => {
+    const q = updateSearch.trim().toLowerCase();
+    if (!q) return updates;
+    return updates.filter((u) => u.title.toLowerCase().includes(q) || u.body.toLowerCase().includes(q));
+  }, [updates, updateSearch]);
+
+  const setContentMode = async (mode: "auto" | "curated" | "both") => {
+    if (!newsroom) return;
+    const { error } = await supabase.from("newsrooms").update({ content_mode: mode }).eq("id", newsroom.id);
+    if (error) return toast.error(error.message);
+    setNewsroom({ ...newsroom, content_mode: mode });
+    toast.success("Content mode updated");
+  };
+
+  const addStory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsroom) return;
+    if (storyCategories.length === 0) {
+      toast.error("Pick at least one category");
+      return;
+    }
+    setAddingStory(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("add-curated-story", {
+        body: { newsroom_id: newsroom.id, url: storyUrl, categories: storyCategories },
+      });
+      if (error) throw error;
+      if (data && (data as { error?: string }).error) throw new Error((data as { error: string }).error);
+      toast.success("Story added");
+      setStoryUrl("");
+      setStoryCategories([]);
+      load();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to add story");
+    } finally {
+      setAddingStory(false);
+    }
+  };
+
+  const toggleStoryCategory = async (s: Story, cat: StoryCategory) => {
+    const prev = s.categories;
+    const next = prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat];
+    setStories((p) => p.map((x) => (x.id === s.id ? { ...x, categories: next } : x)));
+    const { error } = await supabase
+      .from("stories")
+      .update({ categories: next, category: next[0] ?? null })
+      .eq("id", s.id);
+    if (error) {
+      setStories((p) => p.map((x) => (x.id === s.id ? { ...x, categories: prev } : x)));
+      toast.error(error.message);
+    }
+  };
+
+  const toggleHidden = async (s: Story) => {
+    const { error } = await supabase.from("stories").update({ is_hidden: !s.is_hidden }).eq("id", s.id);
+    if (error) return toast.error(error.message);
+    setStories((prev) => prev.map((x) => (x.id === s.id ? { ...x, is_hidden: !x.is_hidden } : x)));
+  };
+
+  const deleteStory = async (id: string) => {
+    if (!confirm("Delete this story permanently?")) return;
+    const { error } = await supabase.from("stories").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    setStories((prev) => prev.filter((x) => x.id !== id));
+    toast.success("Story deleted");
+  };
+
+  const resetUpdateForm = () => {
+    setEditingUpdate(null);
+    setUpdateTitle("");
+    setUpdateBody("");
+    setUpdateLink("");
+  };
+
+  const startEdit = (u: Update) => {
+    setEditingUpdate(u);
+    setUpdateTitle(u.title);
+    setUpdateBody(u.body);
+    setUpdateLink(u.link_url ?? "");
+  };
+
+  const saveUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsroom || !user) return;
+    if (updateBody.length > UPDATE_BODY_MAX) {
+      toast.error(`Body must be ${UPDATE_BODY_MAX} characters or fewer`);
+      return;
+    }
+    setSavingUpdate(true);
+    try {
+      const payload = {
+        title: updateTitle.trim(),
+        body: updateBody.trim(),
+        link_url: updateLink.trim() || null,
+      };
+      if (editingUpdate) {
+        const { error } = await supabase.from("newsroom_updates").update(payload).eq("id", editingUpdate.id);
+        if (error) throw error;
+        toast.success("Update saved");
+      } else {
+        const { error } = await supabase
+          .from("newsroom_updates")
+          .insert({ ...payload, newsroom_id: newsroom.id, author_id: user.id });
+        if (error) throw error;
+        toast.success("Update posted");
+      }
+
+      resetUpdateForm();
+      load();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save update");
+    } finally {
+      setSavingUpdate(false);
+    }
+  };
+
+  const toggleUpdateHidden = async (u: Update) => {
+    const { error } = await supabase.from("newsroom_updates").update({ is_hidden: !u.is_hidden }).eq("id", u.id);
+    if (error) return toast.error(error.message);
+    setUpdates((prev) => prev.map((x) => (x.id === u.id ? { ...x, is_hidden: !x.is_hidden } : x)));
+  };
+
+  const deleteUpdate = async (id: string) => {
+    if (!confirm("Delete this update permanently?")) return;
+    const { error } = await supabase.from("newsroom_updates").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    setUpdates((prev) => prev.filter((u) => u.id !== id));
+    toast.success("Update deleted");
+  };
+
+  if (loading || pageLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading…</div>;
+  }
+
+  if (!newsroom) {
+    return (
+      <div className="min-h-screen px-5 py-10 max-w-md mx-auto">
+        <Link to="/profile" className="inline-flex items-center gap-1 text-sm text-muted-foreground mb-6">
+          <ArrowLeft className="w-4 h-4" /> Back
+        </Link>
+        <h1 className="font-heading font-bold text-xl mb-3">No newsroom yet</h1>
+        <p className="text-sm text-muted-foreground mb-4">
+          You don't own a newsroom. Start a claim to get access to this dashboard.
+        </p>
+        <Link to="/claim">
+          <Button>Claim a newsroom</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const bodyOver = updateBody.length > UPDATE_BODY_MAX;
+
+  return (
+    <div className={cn("min-h-screen pb-24 max-w-2xl mx-auto px-5", bannerVisible ? "lg:pt-[88px]" : "lg:pt-14")}>
+      <div className="flex items-center pt-6 mb-6">
+        <Link to="/profile" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+          <ArrowLeft className="w-4 h-4" /> Back
+        </Link>
+      </div>
+
+      <span className="text-[10px] tracking-[0.25em] uppercase text-primary">[ DASHBOARD ]</span>
+      <h1 className="font-heading font-bold text-2xl mt-2 mb-2">{newsroom.name}</h1>
+      <p className="text-xs text-muted-foreground mb-6">
+        <span className="font-semibold text-foreground">{followerCount ?? "—"}</span>{" "}
+        {followerCount === 1 ? "follower" : "followers"} on Ledepost
+      </p>
+
+      {/* Content mode */}
+      <section className="mb-6">
+        <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-2">Content mode</h2>
+        <div className="flex gap-2">
+          {(["auto", "curated", "both"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setContentMode(m)}
+              className={`px-3 py-1.5 text-xs uppercase rounded border ${
+                newsroom.content_mode === m
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "border-border text-muted-foreground"
+              }`}
+            >
+              {m === "curated" ? "manual" : m}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground mt-2">
+          {newsroom.content_mode === "curated" &&
+            "Manual mode: your newsroom feed only shows stories you add by URL. No automatic scraping is performed."}
+          {newsroom.content_mode === "auto" &&
+            "Auto mode: we automatically scrape your website every 6 hours and add new stories to your feed."}
+          {newsroom.content_mode === "both" &&
+            "Both mode: we auto-scrape your site every 6 hours, and you can also add stories manually by URL."}
+        </p>
+      </section>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="w-full grid grid-cols-2 mb-6">
+          <TabsTrigger value="stories">Stories ({stories.length})</TabsTrigger>
+          <TabsTrigger value="updates">Updates ({updates.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="stories" className="space-y-6">
+          {/* Add story — hidden when auto-only */}
+          {newsroom.content_mode !== "auto" && (
+            <section>
+              <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-2">
+                Add story by URL
+              </h2>
+              <form onSubmit={addStory} className="space-y-2">
+                <Input
+                  placeholder="https://…"
+                  value={storyUrl}
+                  onChange={(e) => setStoryUrl(e.target.value)}
+                  required
+                />
+                <div>
+                  <div className="text-[11px] text-muted-foreground mb-1.5">Categories (pick one or more)</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STORY_CATEGORIES.map((c) => {
+                      const on = storyCategories.includes(c);
+                      return (
+                        <button
+                          type="button"
+                          key={c}
+                          onClick={() =>
+                            setStoryCategories((prev) =>
+                              prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c],
+                            )
+                          }
+                          className={cn(
+                            "text-xs px-2 py-1 rounded border transition-colors",
+                            on ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-accent",
+                          )}
+                        >
+                          {CATEGORY_LABELS[c]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <Button type="submit" disabled={addingStory} className="w-full">
+                  {addingStory ? "Adding…" : "Add story"}
+                </Button>
+              </form>
+            </section>
+          )}
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search stories…"
+              value={storySearch}
+              onChange={(e) => setStorySearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+
+          {/* Stories */}
+          <section>
+            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-2">
+              Stories ({filteredStories.length}
+              {storySearch ? ` / ${stories.length}` : ""})
+            </h2>
+            <div className="space-y-2">
+              {filteredStories.map((s) => (
+                <div key={s.id} className="p-3 rounded border border-border space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold truncate">{s.title}</div>
+                      <div className="text-xs text-muted-foreground flex gap-2">
+                        <span>{s.source}</span>
+                        <span>·</span>
+                        <span>{formatDate(s.published_at)}</span>
+                        {s.is_hidden && <span className="text-orange-600">· hidden</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {s.is_hidden && (
+                        <Button size="sm" variant="destructive" onClick={() => deleteStory(s.id)}>
+                          Delete
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" onClick={() => toggleHidden(s)}>
+                        {s.is_hidden ? "Unhide" : "Hide"}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STORY_CATEGORIES.map((c) => {
+                      const on = s.categories.includes(c);
+                      return (
+                        <button
+                          type="button"
+                          key={c}
+                          onClick={() => toggleStoryCategory(s, c)}
+                          className={cn(
+                            "text-[11px] px-2 py-0.5 rounded border transition-colors",
+                            on
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "border-border text-muted-foreground hover:bg-accent",
+                          )}
+                        >
+                          {CATEGORY_LABELS[c]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {filteredStories.length === 0 && <p className="text-xs text-muted-foreground">No stories match.</p>}
+            </div>
+          </section>
+        </TabsContent>
+
+        <TabsContent value="updates" className="space-y-6">
+          {/* Add new update at the top */}
+          <section>
+            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-2">
+              {editingUpdate ? "Edit update" : "Post a new update"}
+            </h2>
+            <form onSubmit={saveUpdate} className="space-y-3 p-4 border border-border rounded">
+              <div>
+                <Label htmlFor="utitle">Title</Label>
+                <Input
+                  id="utitle"
+                  value={updateTitle}
+                  onChange={(e) => setUpdateTitle(e.target.value)}
+                  maxLength={120}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="ubody">Body</Label>
+                <Textarea
+                  id="ubody"
+                  value={updateBody}
+                  onChange={(e) => setUpdateBody(e.target.value)}
+                  maxLength={UPDATE_BODY_MAX}
+                  required
+                  rows={3}
+                />
+                <div className={`text-xs mt-1 ${bodyOver ? "text-destructive" : "text-muted-foreground"}`}>
+                  {updateBody.length}/{UPDATE_BODY_MAX}
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="ulink">Link (optional)</Label>
+                <Input
+                  id="ulink"
+                  type="url"
+                  value={updateLink}
+                  onChange={(e) => setUpdateLink(e.target.value)}
+                  placeholder="https://…"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" disabled={savingUpdate || bodyOver}>
+                  {savingUpdate ? "Saving…" : editingUpdate ? "Save changes" : "Post update"}
+                </Button>
+                {editingUpdate && (
+                  <Button type="button" variant="outline" onClick={resetUpdateForm}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+          </section>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search updates…"
+              value={updateSearch}
+              onChange={(e) => setUpdateSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+
+          {/* Previous updates below */}
+          <section>
+            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-2">
+              Previous updates ({filteredUpdates.length}
+              {updateSearch ? ` / ${updates.length}` : ""})
+            </h2>
+            <div className="space-y-2">
+              {filteredUpdates.map((u) => (
+                <div key={u.id} className="p-3 rounded border border-border">
+                  <div className="text-sm font-semibold">
+                    {u.title}
+                    {u.is_hidden && <span className="ml-2 text-xs text-orange-600">· hidden</span>}
+                  </div>
+                  <p className="text-sm mt-1">{u.body}</p>
+                  {u.link_url && (
+                    <a href={u.link_url} target="_blank" rel="noreferrer" className="text-xs text-primary">
+                      {u.link_url}
+                    </a>
+                  )}
+                  <div className="flex gap-3 mt-2">
+                    <button onClick={() => startEdit(u)} className="text-xs text-muted-foreground">
+                      Edit
+                    </button>
+                    <button onClick={() => toggleUpdateHidden(u)} className="text-xs text-muted-foreground">
+                      {u.is_hidden ? "Unhide" : "Hide"}
+                    </button>
+                    <button onClick={() => deleteUpdate(u.id)} className="text-xs text-destructive">
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {filteredUpdates.length === 0 && <p className="text-xs text-muted-foreground">No updates match.</p>}
+            </div>
+          </section>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

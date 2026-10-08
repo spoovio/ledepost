@@ -1,0 +1,1 @@
+UPDATE public.newsrooms SET feed_url = 'https://www.ftm.eu/articles.rss' WHERE slug = 'ftm';

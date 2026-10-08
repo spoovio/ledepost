@@ -1,0 +1,1 @@
+UPDATE public.newsrooms SET last_scraped_at = NULL WHERE sitemap_url IS NOT NULL;

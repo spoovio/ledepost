@@ -1,0 +1,1 @@
+UPDATE public.newsrooms SET feed_url = NULL, sitemap_url = NULL, article_url_pattern = '/(article|articles)/' WHERE slug='ftm';

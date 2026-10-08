@@ -1,0 +1,1 @@
+UPDATE public.newsrooms SET feed_url = 'https://news.google.com/rss/search?q=site%3Avoxeurop.eu%2Fen&hl=en-US&gl=US&ceid=US%3Aen' WHERE slug = 'voxeurop';

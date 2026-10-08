@@ -1,0 +1,1 @@
+update newsrooms set last_scraped_at = null where slug = 'investigate-europe';
