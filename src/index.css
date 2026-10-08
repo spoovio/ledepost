@@ -17,7 +17,7 @@
     --popover: 0 0% 12%;
     --popover-foreground: 0 0% 96%;
 
-    --primary: 346 100% 78%;
+    --primary: 15 63% 60%;
     --primary-foreground: 0 0% 7%;
 
     --secondary: 0 0% 16%;
@@ -26,7 +26,7 @@
     --muted: 0 0% 14%;
     --muted-foreground: 0 0% 60%;
 
-    --accent: 346 100% 78%;
+    --accent: 15 63% 60%;
     --accent-foreground: 0 0% 7%;
 
     --destructive: 0 72% 51%;
@@ -34,7 +34,7 @@
 
     --border: 0 0% 18%;
     --input: 0 0% 18%;
-    --ring: 346 100% 78%;
+    --ring: 15 63% 60%;
 
     --radius: 0.75rem;
 
