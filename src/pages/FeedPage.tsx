@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import LazyCalendar from "@/components/LazyCalendar";
+import { RETENTION_NOTE, isOutsideRetention } from "@/lib/retention";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -253,9 +254,10 @@ function MobileFeedPage() {
                     selected={range}
                     onSelect={setRange}
                     numberOfMonths={1}
-                    disabled={(date) => date > new Date()}
+                    disabled={isOutsideRetention}
                     className={cn("p-0 pointer-events-auto")}
                   />
+                  <p className="text-xs text-muted-foreground mt-2 px-1">{RETENTION_NOTE}</p>
                   {range?.from && (
                     <div className="text-xs text-muted-foreground mt-2 px-1">
                       {format(range.from, "dd MMM yyyy")}

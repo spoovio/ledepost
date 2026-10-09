@@ -10,6 +10,7 @@ import { useSortPreference } from "@/hooks/useSortPreference";
 import { cn, formatDate, addUtm } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import LazyCalendar from "@/components/LazyCalendar";
+import { RETENTION_NOTE, isOutsideRetention } from "@/lib/retention";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import SummaryDialog from "@/components/SummaryDialog";
@@ -332,9 +333,10 @@ export default function DesktopFeedPage() {
                     selected={range}
                     onSelect={setRange}
                     numberOfMonths={1}
-                    disabled={(date) => date > new Date()}
+                    disabled={isOutsideRetention}
                     className={cn("p-0 pointer-events-auto")}
                   />
+                  <p className="text-xs text-muted-foreground">{RETENTION_NOTE}</p>
                   <div className="flex gap-2">
                     <Button
                       variant="outline"
