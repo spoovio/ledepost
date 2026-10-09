@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Globe, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X } from "lucide-react";
+import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -613,7 +613,7 @@ function StoryGridCard({
               disabled={translating}
               className={cn("transition-colors", translated ? "text-primary" : "text-muted-foreground hover:text-foreground")}
             >
-              {translating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
+              {translating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Languages className="w-4 h-4" />}
             </button>
             <button
               onClick={onFollow}

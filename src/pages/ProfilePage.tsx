@@ -1,7 +1,7 @@
 import { useUserData } from "@/hooks/useUserData";
 import { useFeedData } from "@/hooks/useFeedData";
 import { useNavigate } from "react-router-dom";
-import { Bookmark, Heart, Globe, Settings, LogOut, Shuffle, User as UserIcon } from "lucide-react";
+import { Bookmark, Heart, Settings, LogOut, Shuffle, User as UserIcon, Languages } from "lucide-react";
 import { useSortPreference } from "@/hooks/useSortPreference";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -244,7 +244,7 @@ export default function ProfilePage() {
         <div className="bg-card border border-border rounded-lg p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-primary" />
+              <Languages className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium">Translation Language</span>
             </div>
             <Select value={language} onValueChange={updateLanguage}>

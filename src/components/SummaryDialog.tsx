@@ -1,4 +1,4 @@
-import { ExternalLink, Globe, Loader2, Lock, Share2 } from "lucide-react";
+import { ExternalLink, Loader2, Lock, Share2, Languages } from "lucide-react";
 import { addUtm, formatDate } from "@/lib/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { Story, useFeedData } from "@/hooks/useFeedData";
@@ -174,7 +174,7 @@ export default function SummaryDialog({ story, open, onOpenChange }: Props) {
             className={`rounded-none h-10 w-10 border-border ${translated ? "border-primary text-primary" : ""}`}
             aria-label="Translate summary"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Languages className="w-4 h-4" />}
           </Button>
           <Button
             variant="outline"

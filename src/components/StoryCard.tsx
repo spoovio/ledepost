@@ -1,4 +1,4 @@
-import { Bookmark, Globe, UserPlus, UserCheck, Loader2, Lock, Share2 } from "lucide-react";
+import { Bookmark, UserPlus, UserCheck, Loader2, Lock, Share2, Languages } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Story } from "@/hooks/useFeedData";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -242,7 +242,7 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
             label={translated ? "ORIGINAL" : "TRANSLATE"}
             active={translated}
             onClick={handleToggleTranslate}
-            Icon={translating ? Loader2 : Globe}
+            Icon={translating ? Loader2 : Languages}
             spin={translating}
           />
         </div>
