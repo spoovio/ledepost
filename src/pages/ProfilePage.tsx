@@ -1,18 +1,20 @@
 import { useUserData } from "@/hooks/useUserData";
 import { useFeedData } from "@/hooks/useFeedData";
-import { useNavigate } from "react-router-dom";
-import { Bookmark, Heart, Settings, LogOut, Shuffle, User as UserIcon, Languages } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bookmark, Heart, LogOut, User as UserIcon, Languages, Star, Globe2, Eye, Lock, ChevronRight, Newspaper } from "lucide-react";
 import { useSortPreference } from "@/hooks/useSortPreference";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import PublicProfileSettings from "@/components/PublicProfileSettings";
-import MustReadManager from "@/components/MustReadManager";
+import PublicProfileForm from "@/components/PublicProfileSettings";
+import { usePublicProfile } from "@/hooks/usePublicProfile";
+import { useMustReads } from "@/hooks/useMustReads";
 import {
   Select,
   SelectContent,
@@ -63,6 +65,10 @@ export default function ProfilePage() {
     localStorage.setItem("investigator-auto-translate", String(v));
   };
   const [sortMode, setSortMode] = useSortPreference();
+  const { profile: publicProfile } = usePublicProfile();
+  const { items: mustReadItems } = useMustReads();
+  const mustReadCount = mustReadItems.length;
+  const [openDialog, setOpenDialog] = useState<"public" | "reading" | "account" | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [savedName, setSavedName] = useState("");
@@ -153,169 +159,205 @@ export default function ProfilePage() {
     );
   }
 
+  const publicName = publicProfile?.display_name || savedName || "Your profile";
+  const languageLabel = LANGUAGES.find((l) => l.value === language)?.label ?? "English";
+
   return (
-    <div className="min-h-screen pb-20 pt-4 lg:pt-20 px-4 max-w-lg mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <div className="min-w-0">
-          <h1 className="font-heading font-bold text-xl truncate">{savedName || "My Profile"}</h1>
-          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+    <div className="min-h-screen pb-24 pt-6 lg:pt-24 px-4 max-w-lg mx-auto">
+      {/* Who you are */}
+      <header className="flex items-center gap-4">
+        <div
+          aria-hidden="true"
+          className="w-14 h-14 rounded-full bg-primary/15 text-primary flex items-center justify-center font-heading text-xl font-semibold shrink-0"
+        >
+          {initials(publicName)}
         </div>
-        <Button variant="outline" size="sm" onClick={() => signOut()} className="gap-1.5">
-          <LogOut className="w-4 h-4" /> Sign out
-        </Button>
+        <div className="min-w-0">
+          <h1 className="font-heading font-bold text-xl truncate">{publicName}</h1>
+          {publicProfile?.is_public ? (
+            <Link to={`/u/${publicProfile.username}`} className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+              <Eye className="w-3 h-3" /> Public · ledepost.com/u/{publicProfile.username}
+            </Link>
+          ) : (
+            <button onClick={() => setOpenDialog("public")} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+              <Lock className="w-3 h-3" /> Private profile · Make public
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Your reading */}
+      <div className="grid grid-cols-3 gap-2 mt-6">
+        <StatTile icon={Heart} value={followingCount} label="Following" onClick={() => navigate("/saved")} />
+        <StatTile icon={Bookmark} value={bookmarkedCount} label="Saved" onClick={() => navigate("/saved")} />
+        <StatTile icon={Star} value={mustReadCount} label="Must-Read" onClick={() => navigate("/must-read")} />
       </div>
+
+      {/* Menu */}
+      <nav aria-label="Profile settings" className="mt-6 rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
+        <MenuRow icon={Star} label="My Must-Read list" value={mustReadCount ? `${mustReadCount} ${mustReadCount === 1 ? "story" : "stories"}` : "Empty"} onClick={() => navigate("/must-read")} />
+        <MenuRow icon={Globe2} label="Public profile" value={publicProfile?.is_public ? "On" : "Off"} onClick={() => setOpenDialog("public")} />
+        <MenuRow icon={Languages} label="Reading preferences" value={`${languageLabel} · ${sortMode === "random" ? "Random" : "Newest"}`} onClick={() => setOpenDialog("reading")} />
+        <MenuRow icon={UserIcon} label="Account" value={user.email ?? ""} onClick={() => setOpenDialog("account")} />
+      </nav>
+
+      <nav aria-label="For newsrooms" className="mt-4 rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
+        {ownedNewsroom ? (
+          <MenuRow icon={Newspaper} label="Newsroom dashboard" value={ownedNewsroom.name} onClick={() => navigate("/newsroom-admin")} />
+        ) : (
+          <MenuRow icon={Newspaper} label="Work at a newsroom?" value="Claim it" onClick={() => navigate("/claim")} />
+        )}
+      </nav>
+
+      <Button variant="ghost" onClick={() => signOut()} className="mt-6 w-full gap-1.5 text-muted-foreground">
+        <LogOut className="w-4 h-4" /> Sign out
+      </Button>
+
+      {/* Public profile */}
+      <Dialog open={openDialog === "public"} onOpenChange={(o) => !o && setOpenDialog(null)}>
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Public profile</DialogTitle>
+          </DialogHeader>
+          <PublicProfileForm startPublic={!publicProfile?.is_public} onDone={() => setOpenDialog(null)} />
+        </DialogContent>
+      </Dialog>
+
+      {/* Reading preferences */}
+      <Dialog open={openDialog === "reading"} onOpenChange={(o) => !o && setOpenDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reading preferences</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5">
+            <div>
+              <Label htmlFor="pref-lang">Translate stories into</Label>
+              <Select value={language} onValueChange={updateLanguage}>
+                <SelectTrigger id="pref-lang" className="mt-1.5" aria-label="Translation language">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANGUAGES.map((lang) => (
+                    <SelectItem key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <label htmlFor="pref-auto" className="flex items-start justify-between gap-4 rounded-md border border-border p-3 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium">Translate automatically</span>
+                <span className="block text-xs text-muted-foreground mt-0.5" dir={language === "ar" ? "rtl" : "ltr"}>
+                  {AUTO_TRANSLATE_NOTE[language] ?? AUTO_TRANSLATE_NOTE.en}
+                </span>
+              </span>
+              <Switch id="pref-auto" checked={autoTranslate} onCheckedChange={updateAutoTranslate} />
+            </label>
+            <div>
+              <Label htmlFor="pref-order">Feed order</Label>
+              <Select value={sortMode} onValueChange={(v) => setSortMode(v as "random" | "newest")}>
+                <SelectTrigger id="pref-order" className="mt-1.5" aria-label="Feed order">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="random">Random</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-xs text-muted-foreground">Changes are saved automatically.</p>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Account */}
-      <section className="mb-6">
-        <h2 className="font-heading font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-          <UserIcon className="w-4 h-4" /> Account
-        </h2>
-        <div className="bg-card border border-border rounded-lg p-4 space-y-4">
-          <div>
-            <Label htmlFor="acc-name" className="text-xs">Name</Label>
-            <div className="flex gap-2 mt-1">
-              <Input
-                id="acc-name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your name"
-                maxLength={100}
-              />
-              <Button size="sm" onClick={saveName} disabled={!nameChanged || savingProfile}>
-                {savingProfile ? "Saving…" : "Save"}
-              </Button>
+      <Dialog open={openDialog === "account"} onOpenChange={(o) => !o && setOpenDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Account</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5">
+            <div>
+              <Label htmlFor="acc-name">Your name</Label>
+              <p className="text-xs text-muted-foreground">Private. Used in emails from Ledepost.</p>
+              <div className="flex gap-2 mt-1.5">
+                <Input id="acc-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" maxLength={100} />
+                <Button onClick={saveName} disabled={!nameChanged || savingProfile}>
+                  {savingProfile ? "Saving…" : "Save"}
+                </Button>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="acc-email">Email</Label>
+              <div className="flex gap-2 mt-1.5">
+                <Input id="acc-email" type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} />
+                <Button onClick={saveEmail} disabled={!emailChanged || savingEmail || !emailDomainOk}>
+                  {savingEmail ? "Saving…" : "Save"}
+                </Button>
+              </div>
+              {newsroomDomain && (
+                <p className={`text-xs mt-1 ${emailChanged && !emailDomainOk ? "text-destructive" : "text-muted-foreground"}`}>
+                  Your account is linked to {ownedNewsroom?.name}. Email must use @{newsroomDomain}.
+                </p>
+              )}
+              {emailChanged && emailDomainOk && (
+                <p className="text-xs text-muted-foreground mt-1">We'll send a confirmation link to the new address.</p>
+              )}
             </div>
           </div>
-          <div>
-            <Label htmlFor="acc-email" className="text-xs">Email</Label>
-            <div className="flex gap-2 mt-1">
-              <Input
-                id="acc-email"
-                type="email"
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-              />
-              <Button
-                size="sm"
-                onClick={saveEmail}
-                disabled={!emailChanged || savingEmail || !emailDomainOk}
-              >
-                {savingEmail ? "Saving…" : "Save"}
-              </Button>
-            </div>
-            {newsroomDomain && (
-              <p className={`text-xs mt-1 ${emailChanged && !emailDomainOk ? "text-destructive" : "text-muted-foreground"}`}>
-                Your account is linked to {ownedNewsroom?.name}. Email must use @{newsroomDomain}.
-              </p>
-            )}
-            {emailChanged && emailDomainOk && (
-              <p className="text-xs text-muted-foreground mt-1">
-                We'll send a confirmation link to the new address.
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <PublicProfileSettings />
-      <MustReadManager />
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 mb-6">
-        <button
-          onClick={() => navigate("/saved")}
-          className="bg-card border border-border rounded-lg p-4 text-center hover:border-primary transition-colors"
-        >
-          <Heart className="w-5 h-5 text-primary mx-auto mb-1" />
-          <span className="font-heading font-bold text-lg">{followingCount}</span>
-          <p className="text-xs text-muted-foreground">Following</p>
-        </button>
-        <button
-          onClick={() => navigate("/saved")}
-          className="bg-card border border-border rounded-lg p-4 text-center hover:border-primary transition-colors"
-        >
-          <Bookmark className="w-5 h-5 text-primary mx-auto mb-1" />
-          <span className="font-heading font-bold text-lg">{bookmarkedCount}</span>
-          <p className="text-xs text-muted-foreground">Bookmarked</p>
-        </button>
-      </div>
-
-      {/* Settings */}
-      <section className="mb-6">
-        <h2 className="font-heading font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-          <Settings className="w-4 h-4" /> Settings
-        </h2>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Languages className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium">Translation Language</span>
-            </div>
-            <Select value={language} onValueChange={updateLanguage}>
-              <SelectTrigger className="w-36 h-8 text-xs bg-secondary border-border" aria-label="Translation language">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LANGUAGES.map((lang) => (
-                  <SelectItem key={lang.value} value={lang.value}>
-                    {lang.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <label className="mt-3 flex items-start gap-2 cursor-pointer">
-            <Checkbox
-              checked={autoTranslate}
-              onCheckedChange={(v) => updateAutoTranslate(v === true)}
-              className="mt-0.5"
-            />
-            <span
-              className="text-xs text-muted-foreground leading-relaxed"
-              dir={language === "ar" ? "rtl" : "ltr"}
-            >
-              {AUTO_TRANSLATE_NOTE[language] ?? AUTO_TRANSLATE_NOTE.en}
-            </span>
-          </label>
-          <div className="mt-4 pt-4 border-t border-border flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Shuffle className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium">Feed Order</span>
-            </div>
-            <Select value={sortMode} onValueChange={(v) => setSortMode(v as "random" | "newest")}>
-              <SelectTrigger className="w-36 h-8 text-xs bg-secondary border-border" aria-label="Feed order">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="newest">Newest first</SelectItem>
-                <SelectItem value="random">Random</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </section>
-
-
-
-      <section>
-        <h2 className="font-heading font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">
-          For newsrooms
-        </h2>
-        <div className="bg-card border border-border rounded-lg p-4 space-y-2">
-          <Button variant="outline" className="w-full" onClick={() => navigate("/newsroom-admin")}>
-            Newsroom dashboard
-          </Button>
-          <Button
-            variant="ghost"
-            className="w-full text-sm"
-            onClick={() => navigate("/claim")}
-            disabled={!!ownedNewsroom}
-            title={ownedNewsroom ? `You already own ${ownedNewsroom.name}` : undefined}
-          >
-            {ownedNewsroom ? "Newsroom already claimed" : "Claim a newsroom"}
-          </Button>
-        </div>
-      </section>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return (words[0][0] + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+function StatTile({
+  icon: Icon,
+  value,
+  label,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  value: number;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="rounded-lg border border-border bg-card py-3 text-center hover:border-primary transition-colors"
+    >
+      <Icon className="w-4 h-4 text-primary mx-auto" />
+      <div className="font-heading font-bold text-lg mt-1">{value}</div>
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+    </button>
+  );
+}
+
+function MenuRow({
+  icon: Icon,
+  label,
+  value,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-secondary/60 transition-colors">
+      <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
+      <span className="text-sm font-medium flex-1">{label}</span>
+      {value && <span className="text-xs text-muted-foreground truncate max-w-[45%]">{value}</span>}
+      <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+    </button>
   );
 }

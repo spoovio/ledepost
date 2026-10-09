@@ -89,7 +89,7 @@ export default function PublicProfilePage() {
 
         {isOwner && !profile.is_public && (
           <div className="mb-4 rounded border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-            Only you can see this page. Turn on "Make my profile public" in your profile to share it.
+            Only you can see this page. Turn on "Show my profile publicly" in your Profile to share it.
           </div>
         )}
 
@@ -110,8 +110,8 @@ export default function PublicProfilePage() {
           )}
           {isOwner && (
             <Button size="sm" variant="outline" className="gap-1.5" asChild>
-              <Link to="/profile">
-                <Pencil className="w-3.5 h-3.5" /> Edit
+              <Link to="/must-read">
+                <Pencil className="w-3.5 h-3.5" /> Edit list
               </Link>
             </Button>
           )}
