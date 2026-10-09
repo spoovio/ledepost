@@ -148,15 +148,7 @@ export default function DesktopFeedPage() {
   return (
     <div className={cn("min-h-[100dvh] bg-background", bannerVisible ? "pt-[88px]" : "pt-14")}>
 
-      <div className="mx-auto max-w-[1400px] grid grid-cols-[220px_minmax(0,1fr)] gap-8 px-6 py-6">
-        {/* LEFT RAIL */}
-        <aside className="sticky top-20 self-start h-fit space-y-6">
-          <section>
-            <NextUpdateCountdown />
-          </section>
-
-        </aside>
-
+      <div className="mx-auto max-w-[1400px] px-6 py-6">
         {/* CENTER — story grid */}
         <main>
           {user && followedNewsroomList.length > 0 && (
@@ -185,6 +177,7 @@ export default function DesktopFeedPage() {
               <h1 className="font-heading text-2xl font-semibold text-foreground">
                 Latest stories
               </h1>
+              <NextUpdateCountdown className="mt-1.5" />
                 <div className="mt-2 -ml-2 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase">
                   <button
                     onClick={() => setFollowingOnly(false)}
