@@ -174,10 +174,12 @@ export default function DesktopFeedPage() {
           )}
           <div className="flex items-end justify-between mb-6 border-b border-border pb-3">
             <div>
-              <h1 className="font-heading text-2xl font-semibold text-foreground">
-                Latest stories
-              </h1>
-              <NextUpdateCountdown className="mt-1.5" />
+              <div className="flex items-center gap-5">
+                <h1 className="font-heading text-2xl font-semibold text-foreground">
+                  Latest stories
+                </h1>
+                <NextUpdateCountdown className="border-l border-border pl-5" />
+              </div>
                 <div className="mt-2 -ml-2 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase">
                   <button
                     onClick={() => setFollowingOnly(false)}
