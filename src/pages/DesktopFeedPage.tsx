@@ -8,8 +8,6 @@ import { useUserData } from "@/hooks/useUserData";
 import { useAuth } from "@/hooks/useAuth";
 import { useSortPreference } from "@/hooks/useSortPreference";
 import { cn, formatDate, addUtm } from "@/lib/utils";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import LazyCalendar from "@/components/LazyCalendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -155,36 +153,63 @@ export default function DesktopFeedPage() {
             <NextUpdateCountdown />
           </section>
 
-          <div className="pt-5 border-t border-border space-y-6">
+          <div className="pt-5 border-t border-border space-y-5">
+            {/* Paywalled stories */}
             <section>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="paywall-desktop" className="text-sm cursor-pointer">
-                  Show paywalled
-                </Label>
-                <Switch
-                  id="paywall-desktop"
-                  checked={showPaywalled}
-                  onCheckedChange={setShowPaywalled}
-                  className="data-[state=checked]:bg-muted-foreground"
-                />
+              <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-2">
+                Paywalled stories
+              </h2>
+              <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase" role="group" aria-label="Paywalled stories">
+                {([true, false] as const).map((v, i) => (
+                  <span key={String(v)} className="flex items-center gap-2">
+                    {i > 0 && <span className="text-muted-foreground" aria-hidden="true">|</span>}
+                    <button
+                      onClick={() => setShowPaywalled(v)}
+                      aria-pressed={showPaywalled === v}
+                      className={cn(
+                        "py-1 uppercase transition-colors",
+                        showPaywalled === v ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {v ? "Show" : "Hide"}
+                    </button>
+                  </span>
+                ))}
               </div>
             </section>
 
+            {/* Translation */}
             <section>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="autotranslate-desktop" className="text-sm cursor-pointer">
-                  Auto-translate
-                </Label>
-                <Switch
-                  id="autotranslate-desktop"
-                  checked={autoTranslate}
-                  onCheckedChange={handleToggleAutoTranslate}
-                  className="data-[state=checked]:bg-muted-foreground"
-                />
+              <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-2">
+                Translate stories
+              </h2>
+              <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase" role="group" aria-label="Translate stories">
+                {([false, true] as const).map((v, i) => (
+                  <span key={String(v)} className="flex items-center gap-2">
+                    {i > 0 && <span className="text-muted-foreground" aria-hidden="true">|</span>}
+                    <button
+                      onClick={() => handleToggleAutoTranslate(v)}
+                      aria-pressed={autoTranslate === v}
+                      className={cn(
+                        "py-1 uppercase transition-colors",
+                        autoTranslate === v ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {v ? "On" : "Off"}
+                    </button>
+                  </span>
+                ))}
               </div>
-              <div className="mt-2">
+              <div className="mt-2 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-muted-foreground">
+                <span>Into</span>
                 <Select value={targetLang} onValueChange={handleChangeLanguage}>
-                  <SelectTrigger className="w-full h-8 text-xs bg-secondary border-border" aria-label="Translation language">
+                  <SelectTrigger
+                    aria-label="Translation language"
+                    className={cn(
+                      "h-auto w-auto gap-1 rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 font-mono text-[10px] tracking-[0.2em] uppercase shadow-none focus:ring-0 focus:ring-offset-0",
+                      autoTranslate ? "text-foreground" : "text-muted-foreground"
+                    )}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -196,9 +221,6 @@ export default function DesktopFeedPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <p className="mt-1.5 text-[11px] text-muted-foreground leading-snug">
-                Translate all stories to your selected language.
-              </p>
             </section>
           </div>
         </aside>
