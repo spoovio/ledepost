@@ -240,6 +240,8 @@ export type Database = {
           location: string | null
           logo_url: string | null
           name: string
+          newsletter_url: string | null
+          social_links: Json
           sitemap_url: string | null
           slug: string
           support_url: string | null
@@ -258,6 +260,8 @@ export type Database = {
           location?: string | null
           logo_url?: string | null
           name: string
+          newsletter_url?: string | null
+          social_links?: Json
           sitemap_url?: string | null
           slug: string
           support_url?: string | null
@@ -276,6 +280,8 @@ export type Database = {
           location?: string | null
           logo_url?: string | null
           name?: string
+          newsletter_url?: string | null
+          social_links?: Json
           sitemap_url?: string | null
           slug?: string
           support_url?: string | null

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
+import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
 const UPDATE_BODY_MAX = 300;
@@ -21,6 +22,9 @@ interface Newsroom {
   slug: string;
   website: string | null;
   content_mode: "auto" | "curated" | "both";
+  newsletter_url: string | null;
+  support_url: string | null;
+  social_links: unknown;
 }
 
 interface Story {
@@ -67,6 +71,12 @@ export default function NewsroomAdminPage() {
   const [updateLink, setUpdateLink] = useState("");
   const [savingUpdate, setSavingUpdate] = useState(false);
 
+  // Profile links
+  const [newsletterUrl, setNewsletterUrl] = useState("");
+  const [supportUrl, setSupportUrl] = useState("");
+  const [socialLinks, setSocialLinks] = useState<SocialLinks>({});
+  const [savingLinks, setSavingLinks] = useState(false);
+
   useEffect(() => {
     if (!loading && !user) navigate("/auth?redirect=/newsroom-admin", { replace: true });
   }, [user, loading, navigate]);
@@ -86,11 +96,14 @@ export default function NewsroomAdminPage() {
     }
     const { data: nr } = await supabase
       .from("newsrooms")
-      .select("id, name, slug, website, content_mode")
+      .select("id, name, slug, website, content_mode, newsletter_url, support_url, social_links")
       .eq("id", membership.newsroom_id)
       .maybeSingle();
     setNewsroom(nr as Newsroom | null);
     if (nr) {
+      setNewsletterUrl(nr.newsletter_url ?? "");
+      setSupportUrl(nr.support_url ?? "");
+      setSocialLinks(parseSocialLinks(nr.social_links));
       const [{ data: st }, { data: up }, { data: fc }] = await Promise.all([
         supabase
           .from("stories")
@@ -152,6 +165,37 @@ export default function NewsroomAdminPage() {
     if (error) return toast.error(error.message);
     setNewsroom({ ...newsroom, content_mode: mode });
     toast.success("Content mode updated");
+  };
+
+  const saveLinks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsroom) return;
+    const newsletter = newsletterUrl.trim();
+    const support = supportUrl.trim();
+    const social: SocialLinks = {};
+    for (const p of SOCIAL_PLATFORMS) {
+      const v = (socialLinks[p.key] ?? "").trim();
+      if (v) social[p.key] = v;
+    }
+    const all: [string, string][] = [
+      ["Newsletter", newsletter],
+      ["Support", support],
+      ...SOCIAL_PLATFORMS.map((p) => [p.label, social[p.key] ?? ""] as [string, string]),
+    ];
+    const invalid = all.find(([, v]) => v && !isHttpsUrl(v));
+    if (invalid) {
+      toast.error(`${invalid[0]}: please enter a full link starting with https://`);
+      return;
+    }
+    setSavingLinks(true);
+    const { error } = await supabase
+      .from("newsrooms")
+      .update({ newsletter_url: newsletter || null, support_url: support || null, social_links: social })
+      .eq("id", newsroom.id);
+    setSavingLinks(false);
+    if (error) return toast.error(error.message);
+    setSocialLinks(social);
+    toast.success("Profile links saved");
   };
 
   const addStory = async (e: React.FormEvent) => {
@@ -315,6 +359,62 @@ export default function NewsroomAdminPage() {
           {newsroom.content_mode === "both" &&
             "Both mode: we auto-scrape your site every 6 hours, and you can also add stories manually by URL."}
         </p>
+      </section>
+
+      {/* Profile links */}
+      <section className="mb-8">
+        <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Profile links</h2>
+        <p className="text-xs text-muted-foreground mb-3">
+          These appear on your newsroom's page on Ledepost. Leave a field empty to hide it.
+        </p>
+        <form onSubmit={saveLinks} className="space-y-4 p-4 border border-border rounded">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="newsletter-url">Newsletter sign-up</Label>
+              <Input
+                id="newsletter-url"
+                type="url"
+                inputMode="url"
+                value={newsletterUrl}
+                onChange={(e) => setNewsletterUrl(e.target.value)}
+                placeholder="https://…"
+              />
+            </div>
+            <div>
+              <Label htmlFor="support-url">Support us (donations, membership)</Label>
+              <Input
+                id="support-url"
+                type="url"
+                inputMode="url"
+                value={supportUrl}
+                onChange={(e) => setSupportUrl(e.target.value)}
+                placeholder="https://…"
+              />
+            </div>
+          </div>
+          <div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Social media</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {SOCIAL_PLATFORMS.map((p) => (
+                <div key={p.key} className="flex items-center gap-2">
+                  <SocialIcon platform={p} className="w-4 h-4 shrink-0 text-muted-foreground" />
+                  <Input
+                    aria-label={p.label}
+                    type="url"
+                    inputMode="url"
+                    value={socialLinks[p.key] ?? ""}
+                    onChange={(e) => setSocialLinks((prev) => ({ ...prev, [p.key]: e.target.value }))}
+                    placeholder={p.placeholder}
+                    className="h-9 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+          <Button type="submit" disabled={savingLinks}>
+            {savingLinks ? "Saving…" : "Save links"}
+          </Button>
+        </form>
       </section>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">

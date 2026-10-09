@@ -1,7 +1,8 @@
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useFeedData, Story } from "@/hooks/useFeedData";
 import { useUserData } from "@/hooks/useUserData";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, Mail, HeartHandshake } from "lucide-react";
+import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +33,11 @@ export default function NewsroomPage() {
   const newParam = searchParams.get("new");
   const newCount = newParam ? Math.max(0, parseInt(newParam, 10) || 0) : 0;
   const [updates, setUpdates] = useState<UpdateRow[]>([]);
+  const [links, setLinks] = useState<{ newsletter: string | null; support: string | null; social: SocialLinks }>({
+    newsletter: null,
+    support: null,
+    social: {},
+  });
 
   const clearNewFilter = () => {
     const next = new URLSearchParams(searchParams);
@@ -44,11 +50,16 @@ export default function NewsroomPage() {
     // newsroom.id here is the slug; we need the uuid
     supabase
       .from("newsrooms")
-      .select("id")
+      .select("id, newsletter_url, support_url, social_links")
       .eq("slug", newsroom.id)
       .maybeSingle()
       .then(({ data }) => {
         if (!data) return;
+        setLinks({
+          newsletter: data.newsletter_url && isHttpsUrl(data.newsletter_url) ? data.newsletter_url : null,
+          support: data.support_url && isHttpsUrl(data.support_url) ? data.support_url : null,
+          social: parseSocialLinks(data.social_links),
+        });
         supabase
           .from("newsroom_updates")
           .select("id, title, body, link_url, created_at")
@@ -92,6 +103,44 @@ export default function NewsroomPage() {
             </Button>
           </a>
         </div>
+
+        {(links.newsletter || links.support) && (
+          <div className="flex gap-2 mt-2">
+            {links.newsletter && (
+              <a href={links.newsletter} target="_blank" rel="noopener noreferrer" className="flex-1">
+                <Button variant="outline" className="w-full gap-1.5">
+                  <Mail className="w-3.5 h-3.5" /> Newsletter
+                </Button>
+              </a>
+            )}
+            {links.support && (
+              <a href={links.support} target="_blank" rel="noopener noreferrer" className="flex-1">
+                <Button variant="outline" className="w-full gap-1.5">
+                  <HeartHandshake className="w-3.5 h-3.5" /> Support us
+                </Button>
+              </a>
+            )}
+          </div>
+        )}
+
+        {Object.keys(links.social).length > 0 && (
+          <ul className="flex flex-wrap items-center gap-0.5 mt-3 -ml-2" aria-label={`${newsroom.name} on social media`}>
+            {SOCIAL_PLATFORMS.filter((p) => links.social[p.key]).map((p) => (
+              <li key={p.key}>
+                <a
+                  href={links.social[p.key]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={p.label}
+                  title={p.label}
+                  className="flex items-center justify-center w-8 h-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                >
+                  <SocialIcon platform={p} className="w-4 h-4" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="px-4 mt-2 flex gap-2 border-b border-border">

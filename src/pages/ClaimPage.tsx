@@ -139,7 +139,16 @@ export default function ClaimPage() {
 
       <div className="max-w-md mx-auto">
         <span className="text-[10px] tracking-[0.25em] uppercase text-primary">[ CLAIM ]</span>
-        <h1 className="font-heading font-bold text-2xl mt-2 mb-6">Claim your newsroom</h1>
+        <h1 className="font-heading font-bold text-2xl mt-2 mb-3">Claim your newsroom</h1>
+        <div className="mb-6 text-sm text-muted-foreground">
+          <p className="mb-2">Claiming your newsroom lets you:</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>Add newsletter sign-up and support buttons to your newsroom's page</li>
+            <li>Link your social media profiles and podcasts</li>
+            <li>Post updates to your followers and see how many readers follow you</li>
+            <li>Choose which stories appear, or add them yourself</li>
+          </ul>
+        </div>
 
         {selected ? null : showSubmit ? (
           <div className="space-y-4">
