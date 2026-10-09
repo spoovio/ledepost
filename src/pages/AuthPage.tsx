@@ -24,44 +24,12 @@ export default function AuthPage() {
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentVerification, setSentVerification] = useState(false);
-  const [readerFull, setReaderFull] = useState(false);
-  const [readerCount, setReaderCount] = useState<number | null>(null);
-  const [readerLimit, setReaderLimit] = useState<number | null>(null);
-  const [waitlisted, setWaitlisted] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotBusy, setForgotBusy] = useState(false);
 
   useEffect(() => {
     if (!loading && user) navigate(redirectTo, { replace: true });
   }, [user, loading, navigate, redirectTo]);
-
-  useEffect(() => {
-    supabase.rpc("reader_signup_status").then(({ data }) => {
-      if (data && typeof data === "object") {
-        const d = data as { count: number; limit: number; full: boolean };
-        setReaderCount(d.count);
-        setReaderLimit(d.limit);
-        setReaderFull(!!d.full);
-      }
-    });
-  }, []);
-
-  const onWaitlist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const { error } = await supabase
-        .from("signup_waitlist")
-        .insert({ email: email.trim().toLowerCase(), source: "auth_page" });
-      if (error && !error.message.toLowerCase().includes("duplicate")) throw error;
-      setWaitlisted(true);
-      toast.success("You're on the waitlist. We'll be in touch.");
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Could not add to waitlist");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,10 +39,6 @@ export default function AuthPage() {
       const isSignup = mode === "signup";
 
       if (isSignup) {
-        if (!isNewsroom && readerFull) {
-          toast.error("Reader signups are full. Join the waitlist instead.");
-          return;
-        }
         if (password.length < 8) {
           toast.error("Password must be at least 8 characters.");
           return;
@@ -132,8 +96,6 @@ export default function AuthPage() {
       setForgotBusy(false);
     }
   };
-
-  const showWaitlistForm = mode === "signup" && !isNewsroom && readerFull;
 
   if (loading || user) {
     return (
@@ -236,26 +198,6 @@ export default function AuthPage() {
               Back to sign in
             </button>
           </form>
-        ) : showWaitlistForm ? (
-          waitlisted ? (
-            <div className="text-sm text-muted-foreground border border-border rounded-md p-4">
-              You're on the waitlist. We'll email you when a reader slot opens up.
-            </div>
-          ) : (
-            <form onSubmit={onWaitlist} className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Reader signups are at capacity ({readerCount}/{readerLimit}). Drop your email and we'll let you know
-                when a slot opens up.
-              </p>
-              <div className="space-y-1.5">
-                <Label htmlFor="wlemail">Email</Label>
-                <Input id="wlemail" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Please wait…" : "Join waitlist"}
-              </Button>
-            </form>
-          )
         ) : (
           <form onSubmit={onSubmit} className="space-y-4">
             {mode === "signup" && (
@@ -323,7 +265,6 @@ export default function AuthPage() {
           type="button"
           onClick={() => {
             setMode(mode === "signin" ? "signup" : "signin");
-            setWaitlisted(false);
             setSentVerification(false);
             setForgotOpen(false);
           }}

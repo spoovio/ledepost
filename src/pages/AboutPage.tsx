@@ -151,8 +151,8 @@ export default function AboutPage() {
         </h2>
         <p className="text-sm text-foreground/80">
           This app is currently in beta. Features may change, and you may encounter bugs or rough edges.
-          Translations are machine-translated and accuracy is not guaranteed. Access is currently capped at 100 readers — if
-          we're full, you can join the waitlist from the sign-up screen.
+          Translations are machine-translated and accuracy is not guaranteed. We'd love to hear what you think — use the
+          Feedback button at the top of this page.
         </p>
       </section>
 

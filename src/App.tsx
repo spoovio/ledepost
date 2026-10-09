@@ -22,7 +22,6 @@ const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
 import BottomNav from "./components/BottomNav";
 import DesktopTopBar from "./components/DesktopTopBar";
 import SwipeNavigator from "./components/SwipeNavigator";
-import WelcomeModal from "./components/WelcomeModal";
 import PrototypeBanner from "./components/PrototypeBanner";
 
 
@@ -67,7 +66,6 @@ const App = () => (
             </Suspense>
             <BottomNav />
             <SwipeNavigator />
-            <WelcomeModal />
             
           </UserDataProvider>
         </AuthProvider>
