@@ -56,6 +56,43 @@ export type Database = {
         }
         Relationships: []
       }
+      must_reads: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string | null
+          newsroom_name: string | null
+          newsroom_slug: string | null
+          note: string | null
+          position: number
+          published_at: string | null
+          story_slug: string
+          summary: string | null
+          title: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          newsroom_name?: string | null
+          newsroom_slug?: string | null
+          note?: string | null
+          position?: number
+          published_at?: string | null
+          story_slug: string
+          summary?: string | null
+          title?: string
+          url?: string
+          user_id: string
+        }
+        Update: {
+          note?: string | null
+          position?: number
+        }
+        Relationships: []
+      }
       newsroom_claims: {
         Row: {
           created_at: string
@@ -397,6 +434,36 @@ export type Database = {
           id?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      public_profiles: {
+        Row: {
+          bio: string | null
+          created_at: string
+          display_name: string
+          is_public: boolean
+          updated_at: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          bio?: string | null
+          created_at?: string
+          display_name: string
+          is_public?: boolean
+          updated_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string
+          display_name?: string
+          is_public?: boolean
+          updated_at?: string
+          user_id?: string
+          username?: string
         }
         Relationships: []
       }

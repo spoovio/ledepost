@@ -89,39 +89,34 @@ export default function NewsroomPage() {
 
         <h1 className="font-heading font-bold text-xl mb-4">{newsroom.name}</h1>
 
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button
             variant={isFollowing ? "secondary" : "default"}
             onClick={() => userData.toggleFollow(newsroom.id)}
-            className="flex-1"
+            className="w-full"
           >
             {isFollowing ? "Following" : "Follow"}
           </Button>
-          <a href={newsroom.website} target="_blank" rel="noopener noreferrer" className="flex-1">
-            <Button variant="outline" className="w-full gap-1.5">
+          <Button variant="outline" className="w-full gap-1.5" asChild>
+            <a href={newsroom.website} target="_blank" rel="noopener noreferrer">
               Visit website <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </Button>
+          {links.newsletter && (
+            <Button variant="outline" className="w-full gap-1.5" asChild>
+              <a href={links.newsletter} target="_blank" rel="noopener noreferrer">
+                <Mail className="w-3.5 h-3.5" /> Newsletter
+              </a>
             </Button>
-          </a>
+          )}
+          {links.support && (
+            <Button variant="outline" className="w-full gap-1.5" asChild>
+              <a href={links.support} target="_blank" rel="noopener noreferrer">
+                <HeartHandshake className="w-3.5 h-3.5" /> Support us
+              </a>
+            </Button>
+          )}
         </div>
-
-        {(links.newsletter || links.support) && (
-          <div className="flex gap-2 mt-2">
-            {links.newsletter && (
-              <a href={links.newsletter} target="_blank" rel="noopener noreferrer" className="flex-1">
-                <Button variant="outline" className="w-full gap-1.5">
-                  <Mail className="w-3.5 h-3.5" /> Newsletter
-                </Button>
-              </a>
-            )}
-            {links.support && (
-              <a href={links.support} target="_blank" rel="noopener noreferrer" className="flex-1">
-                <Button variant="outline" className="w-full gap-1.5">
-                  <HeartHandshake className="w-3.5 h-3.5" /> Support us
-                </Button>
-              </a>
-            )}
-          </div>
-        )}
 
         {Object.keys(links.social).length > 0 && (
           <ul className="flex flex-wrap items-center gap-0.5 mt-3 -ml-2" aria-label={`${newsroom.name} on social media`}>

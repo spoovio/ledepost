@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import PublicProfileSettings from "@/components/PublicProfileSettings";
+import MustReadManager from "@/components/MustReadManager";
 import {
   Select,
   SelectContent,
@@ -215,6 +217,8 @@ export default function ProfilePage() {
         </div>
       </section>
 
+      <PublicProfileSettings />
+      <MustReadManager />
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 mb-6">

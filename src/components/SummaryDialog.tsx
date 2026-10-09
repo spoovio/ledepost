@@ -1,4 +1,5 @@
-import { ExternalLink, Loader2, Lock, Share2, Languages } from "lucide-react";
+import { ExternalLink, Loader2, Lock, Share2, Languages, Star } from "lucide-react";
+import { useMustReads } from "@/hooks/useMustReads";
 import { addUtm, formatDate } from "@/lib/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { Story, useFeedData } from "@/hooks/useFeedData";
@@ -47,6 +48,7 @@ interface Props {
 
 export default function SummaryDialog({ story, open, onOpenChange }: Props) {
   const { newsrooms } = useFeedData();
+  const mustReads = useMustReads();
   const [translated, setTranslated] = useState(false);
   const [translatedTitle, setTranslatedTitle] = useState<string | null>(null);
   const [translatedSummary, setTranslatedSummary] = useState<string | null>(null);
@@ -175,6 +177,17 @@ export default function SummaryDialog({ story, open, onOpenChange }: Props) {
             aria-label="Translate summary"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Languages className="w-4 h-4" />}
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => mustReads.toggle(story.id)}
+            className={`rounded-none h-10 w-10 border-border ${mustReads.isMustRead(story.id) ? "border-primary text-primary" : ""}`}
+            aria-label={mustReads.isMustRead(story.id) ? "Remove from your Must-Read list" : "Add to your Must-Read list"}
+            aria-pressed={mustReads.isMustRead(story.id)}
+            title={mustReads.isMustRead(story.id) ? "In your Must-Read list" : "Add to your Must-Read list"}
+          >
+            <Star className={`w-4 h-4 ${mustReads.isMustRead(story.id) ? "fill-primary" : ""}`} />
           </Button>
           <Button
             variant="outline"

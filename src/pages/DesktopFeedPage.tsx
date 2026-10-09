@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X } from "lucide-react";
+import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X, Star } from "lucide-react";
+import { useMustReads } from "@/hooks/useMustReads";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -479,6 +480,7 @@ function StoryGridCard({
   isSignedIn: boolean;
   onRequireSignIn: () => void;
 }) {
+  const mustReads = useMustReads();
   const [imgSrc, setImgSrc] = useState(story.featuredImage);
   const [proxyAttempted, setProxyAttempted] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -628,6 +630,15 @@ function StoryGridCard({
               className={cn("transition-colors", isBookmarked ? "text-primary" : "text-muted-foreground hover:text-foreground")}
             >
               <Bookmark className={cn("w-4 h-4", isBookmarked && "fill-primary")} />
+            </button>
+            <button
+              onClick={() => mustReads.toggle(story.id)}
+              aria-label={mustReads.isMustRead(story.id) ? "Remove from your Must-Read list" : "Add to your Must-Read list"}
+              aria-pressed={mustReads.isMustRead(story.id)}
+              title={mustReads.isMustRead(story.id) ? "In your Must-Read list" : "Add to your Must-Read list"}
+              className={cn("transition-colors", mustReads.isMustRead(story.id) ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+            >
+              <Star className={cn("w-4 h-4", mustReads.isMustRead(story.id) && "fill-primary")} />
             </button>
             <button
               onClick={async () => {

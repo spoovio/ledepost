@@ -39,7 +39,7 @@ function decodeEntities(s: string): string {
     .replace(/&([a-zA-Z]+);/g, (m, name) => NAMED_ENTITIES[name] ?? m);
 }
 
-function cleanTitle(s: string): string {
+export function cleanTitle(s: string): string {
   let decoded = decodeEntities(s ?? "").replace(/\s+/g, " ").trim();
   decoded = decoded.replace(/[\s\.\u2026]*(?:\.{2,}|\u2026)\s*$/u, "").trim();
   if (!decoded) return decoded;
@@ -49,7 +49,7 @@ function cleanTitle(s: string): string {
   return decoded.slice(0, i) + decoded[i].toLocaleUpperCase() + decoded.slice(i + 1);
 }
 
-function cleanText(s: string): string {
+export function cleanText(s: string): string {
   return decodeEntities(s ?? "").replace(/\s+/g, " ").trim();
 }
 

@@ -1,4 +1,5 @@
-import { Bookmark, UserPlus, UserCheck, Loader2, Lock, Share2, Languages } from "lucide-react";
+import { Bookmark, UserPlus, UserCheck, Loader2, Lock, Share2, Languages, Star } from "lucide-react";
+import { useMustReads } from "@/hooks/useMustReads";
 import { Link } from "react-router-dom";
 import { Story } from "@/hooks/useFeedData";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -24,6 +25,7 @@ interface StoryCardProps {
 
 export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark, onFollow, priority = false }: StoryCardProps) {
   const { newsrooms } = useFeedData();
+  const mustReads = useMustReads();
   const { user } = useAuth();
   const navigate = useNavigate();
   const newsroom = newsrooms.find((n) => n.id === story.newsroomId);
@@ -209,6 +211,13 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
             Icon={isFollowing ? UserCheck : UserPlus}
           />
           <ActionBtn label="SAVE" active={isBookmarked} onClick={onBookmark} Icon={Bookmark} fill />
+          <ActionBtn
+            label="MUST-READ"
+            active={mustReads.isMustRead(story.id)}
+            onClick={() => mustReads.toggle(story.id)}
+            Icon={Star}
+            fill
+          />
           <ActionBtn
             label="SHARE"
             active={false}
