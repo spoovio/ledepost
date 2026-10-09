@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Globe, Loader2, CalendarIcon, ArrowUp, Share2 } from "lucide-react";
+import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Globe, Loader2, CalendarIcon, ArrowUp, Share2, Clock, Shuffle, X } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -148,7 +148,7 @@ export default function DesktopFeedPage() {
   return (
     <div className={cn("min-h-[100dvh] bg-background", bannerVisible ? "pt-[88px]" : "pt-14")}>
 
-      <div className="mx-auto max-w-[1400px] grid grid-cols-[220px_minmax(0,1fr)_260px] gap-8 px-6 py-6">
+      <div className="mx-auto max-w-[1400px] grid grid-cols-[220px_minmax(0,1fr)] gap-8 px-6 py-6">
         {/* LEFT RAIL */}
         <aside className="sticky top-20 self-start h-fit space-y-6">
           <section>
@@ -248,28 +248,114 @@ export default function DesktopFeedPage() {
                 </div>
             </div>
             <div className="flex items-center gap-3">
+              {/* Sort */}
+              <div className="flex items-center gap-1" role="group" aria-label="Sort stories">
+                <button
+                  onClick={() => setSortMode("newest")}
+                  aria-label="Newest first"
+                  aria-pressed={sortMode === "newest"}
+                  title="Newest first"
+                  className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground", sortMode === "newest" && "bg-muted-foreground/25 text-foreground")}
+                >
+                  <Clock className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setSortMode("random")}
+                  aria-label="Random order"
+                  aria-pressed={sortMode === "random"}
+                  title="Random order"
+                  className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground", sortMode === "random" && "bg-muted-foreground/25 text-foreground")}
+                >
+                  <Shuffle className="w-4 h-4" />
+                </button>
+              </div>
+
+              <span className="h-4 w-px bg-border" aria-hidden="true" />
+
+              {/* Time range */}
               <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setRangeOpen(true)}
+                  aria-label={range?.from ? "Change time range" : "Filter by time range"}
+                  title={range?.from ? "Change time range" : "Filter by time range"}
+                  className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground", "flex items-center gap-1.5", range?.from && "bg-muted-foreground/25 text-foreground")}
+                >
+                  <CalendarIcon className="w-4 h-4" />
+                  {range?.from && (
+                    <span className="font-mono text-[10px] tracking-[0.1em] uppercase">
+                      {format(range.from, "d MMM")}
+                      {range.to ? ` – ${format(range.to, "d MMM")}` : ""}
+                    </span>
+                  )}
+                </button>
+                {range?.from && (
+                  <button
+                    onClick={() => setRange(undefined)}
+                    aria-label="Clear time range"
+                    title="Clear time range"
+                    className="p-1.5 transition-colors text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <Dialog open={rangeOpen} onOpenChange={setRangeOpen}>
+
+                <DialogContent className="max-w-sm">
+                  <DialogHeader>
+                    <DialogTitle>Pick a date range</DialogTitle>
+                  </DialogHeader>
+                  <LazyCalendar
+                    mode="range"
+                    selected={range}
+                    onSelect={setRange}
+                    numberOfMonths={1}
+                    disabled={(date) => date > new Date()}
+                    className={cn("p-0 pointer-events-auto")}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => setRange(undefined)}
+                    >
+                      Clear
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      disabled={!range?.from}
+                      onClick={() => setRangeOpen(false)}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+
+              <span className="h-4 w-px bg-border" aria-hidden="true" />
+
+              {/* View */}
+              <div className="flex items-center gap-1" role="group" aria-label="Layout">
                 <button
                   onClick={() => setViewMode("grid")}
                   aria-label="Grid view"
-                  className={cn(
-                    "p-1.5 transition-colors text-muted-foreground",
-                    viewMode === "grid" && "bg-muted-foreground/25"
-                  )}
+                  aria-pressed={viewMode === "grid"}
+                  title="Grid view"
+                  className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground", viewMode === "grid" && "bg-muted-foreground/25 text-foreground")}
                 >
                   <LayoutGrid className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setViewMode("single")}
                   aria-label="Single card view"
-                  className={cn(
-                    "p-1.5 transition-colors text-muted-foreground",
-                    viewMode === "single" && "bg-muted-foreground/25"
-                  )}
+                  aria-pressed={viewMode === "single"}
+                  title="Single card view"
+                  className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground", viewMode === "single" && "bg-muted-foreground/25 text-foreground")}
                 >
                   <Square className="w-4 h-4" />
                 </button>
               </div>
+
               <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-muted-foreground">
                 {filtered.length} {filtered.length === 1 ? "story" : "stories"}
               </span>
@@ -289,7 +375,7 @@ export default function DesktopFeedPage() {
             <p className="py-24 text-center text-muted-foreground">No stories match these filters.</p>
           ) : (
             <>
-            <div className={cn("grid grid-cols-1 gap-6", viewMode === "grid" && "lg:grid-cols-2")}>
+            <div className={cn("grid grid-cols-1 gap-6", viewMode === "grid" ? "lg:grid-cols-2 xl:grid-cols-3" : "max-w-3xl mx-auto")}>
               {visibleStories.map((story) => {
                 const nr = newsroomById.get(story.newsroomId);
                 return (
@@ -325,87 +411,6 @@ export default function DesktopFeedPage() {
           )}
         </main>
 
-        {/* RIGHT RAIL */}
-        <aside className="sticky top-20 self-start h-fit space-y-6">
-          <section>
-            <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Sort</h2>
-            <div className="flex flex-col gap-1">
-              {(["newest", "random"] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setSortMode(s)}
-                  className={cn(
-                    "text-left text-sm px-2 py-1.5 transition-colors hover:bg-muted-foreground/15",
-                    sortMode === s && "bg-muted-foreground/25 text-foreground font-medium"
-                  )}
-                >
-                  {s === "newest" ? "Newest first" : "Random"}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Time range</h2>
-            <Button
-              variant="outline"
-              onClick={() => setRangeOpen(true)}
-              className="w-full justify-start text-left font-normal text-sm h-auto py-2"
-            >
-              <CalendarIcon className="w-4 h-4 mr-2 shrink-0" />
-              <span className="truncate">
-                {range?.from
-                  ? range.to
-                    ? `${format(range.from, "dd MMM yyyy")} – ${format(range.to, "dd MMM yyyy")}`
-                    : format(range.from, "dd MMM yyyy")
-                  : "All time"}
-              </span>
-            </Button>
-            {range?.from && (
-              <button
-                onClick={() => setRange(undefined)}
-                className="mt-2 text-[11px] text-muted-foreground hover:text-foreground"
-              >
-                Clear
-              </button>
-            )}
-            <Dialog open={rangeOpen} onOpenChange={setRangeOpen}>
-
-              <DialogContent className="max-w-sm">
-                <DialogHeader>
-                  <DialogTitle>Pick a date range</DialogTitle>
-                </DialogHeader>
-                <LazyCalendar
-                  mode="range"
-                  selected={range}
-                  onSelect={setRange}
-                  numberOfMonths={1}
-                  disabled={(date) => date > new Date()}
-                  className={cn("p-0 pointer-events-auto")}
-                />
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => setRange(undefined)}
-                  >
-                    Clear
-                  </Button>
-                  <Button
-                    className="flex-1"
-                    disabled={!range?.from}
-                    onClick={() => setRangeOpen(false)}
-                  >
-                    Apply
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </section>
-
-
-
-        </aside>
       </div>
 
       {showBackToTop && (
