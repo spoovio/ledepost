@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, Pencil, Share2, Star } from "lucide-react";
+import { ArrowLeft, ExternalLink, Languages, Pencil, Share2, Star, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
@@ -96,6 +96,15 @@ export default function PublicProfilePage() {
         <span className="text-[10px] tracking-[0.25em] uppercase text-primary">[ MUST-READ ]</span>
         <h1 className="font-heading font-bold text-2xl mt-2">{profile.display_name}</h1>
         {profile.bio && <p className="text-sm text-muted-foreground mt-1">{profile.bio}</p>}
+        <p className="text-xs text-muted-foreground mt-3">
+          {items.length} {items.length === 1 ? "story" : "stories"} recommended on Ledepost
+          {!user && (
+            <>
+              {" · "}
+              <Link to="/auth" className="text-primary hover:underline">Make your own list</Link>
+            </>
+          )}
+        </p>
 
         <div className="flex flex-wrap gap-2 mt-4">
           {profile.is_public && (
@@ -184,13 +193,26 @@ export default function PublicProfilePage() {
       </div>
 
       {!user && (
-        <p className="text-xs text-muted-foreground mt-8">
-          Ledepost brings together independent investigative journalism.{" "}
-          <Link to="/auth" className="text-primary hover:underline">
-            Make your own Must-Read list
-          </Link>
-          .
-        </p>
+        <aside className="mt-10 rounded-lg border border-primary/40 bg-primary/5 p-5">
+          <h2 className="font-heading font-semibold text-lg">Make your own Must-Read list</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Ledepost brings together the latest reporting from independent investigative newsrooms, in
+            one free feed.
+          </p>
+          <ul className="text-sm mt-3 space-y-1.5">
+            <li className="flex gap-2"><Star className="w-4 h-4 text-primary shrink-0 mt-0.5" /> Star the stories that matter and share your own list</li>
+            <li className="flex gap-2"><UserPlus className="w-4 h-4 text-primary shrink-0 mt-0.5" /> Follow newsrooms and get their new stories first</li>
+            <li className="flex gap-2"><Languages className="w-4 h-4 text-primary shrink-0 mt-0.5" /> Read and translate stories in your language</li>
+          </ul>
+          <div className="flex flex-wrap gap-2 mt-4">
+            <Button asChild>
+              <Link to="/auth">Sign up free</Link>
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link to="/">Browse stories</Link>
+            </Button>
+          </div>
+        </aside>
       )}
     </div>
   );
