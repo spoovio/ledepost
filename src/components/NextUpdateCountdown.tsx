@@ -36,7 +36,7 @@ export default function NextUpdateCountdown({ className = "" }: { className?: st
 
   return (
     <div className={`flex flex-col items-start gap-0.5 ${className}`}>
-      <span className="text-[7px] tracking-[0.25em] uppercase text-muted-foreground/70">
+      <span className="text-[7px] tracking-[0.25em] uppercase text-muted-foreground">
         Slow journalism needs time
       </span>
       <span className="text-[9px] tracking-[0.2em] uppercase text-muted-foreground">

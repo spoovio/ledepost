@@ -1,21 +1,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { lazy, Suspense } from "react";
 import FeedPage from "./pages/FeedPage";
-import SearchPage from "./pages/SearchPage";
-import SavedPage from "./pages/SavedPage";
-import NewsroomPage from "./pages/NewsroomPage";
-import ProfilePage from "./pages/ProfilePage";
-import AboutPage from "./pages/AboutPage";
-import AuthPage from "./pages/AuthPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import ClaimPage from "./pages/ClaimPage";
-import NewsroomAdminPage from "./pages/NewsroomAdminPage";
-import AdminPage from "./pages/AdminPage";
-import NotFound from "./pages/NotFound";
-import UnsubscribePage from "./pages/UnsubscribePage";
+
+// Pages other than the feed load on demand, so the first visit downloads less JavaScript.
+const SearchPage = lazy(() => import("./pages/SearchPage"));
+const SavedPage = lazy(() => import("./pages/SavedPage"));
+const NewsroomPage = lazy(() => import("./pages/NewsroomPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const ClaimPage = lazy(() => import("./pages/ClaimPage"));
+const NewsroomAdminPage = lazy(() => import("./pages/NewsroomAdminPage"));
+const AdminPage = lazy(() => import("./pages/AdminPage"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
+
 import BottomNav from "./components/BottomNav";
 import DesktopTopBar from "./components/DesktopTopBar";
 import SwipeNavigator from "./components/SwipeNavigator";
@@ -39,13 +42,13 @@ const queryClient = new QueryClient({
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
           <UserDataProvider>
             <PrototypeBanner />
             <DesktopTopBar />
+            <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={<FeedPage />} />
               <Route path="/search" element={<SearchPage />} />
@@ -61,6 +64,7 @@ const App = () => (
               <Route path="/unsubscribe" element={<UnsubscribePage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </Suspense>
             <BottomNav />
             <SwipeNavigator />
             <WelcomeModal />

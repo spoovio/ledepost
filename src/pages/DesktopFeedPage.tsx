@@ -11,7 +11,7 @@ import { cn, formatDate, addUtm } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import LazyCalendar from "@/components/LazyCalendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import SummaryDialog from "@/components/SummaryDialog";
@@ -184,7 +184,7 @@ export default function DesktopFeedPage() {
               </div>
               <div className="mt-2">
                 <Select value={targetLang} onValueChange={handleChangeLanguage}>
-                  <SelectTrigger className="w-full h-8 text-xs bg-secondary border-border">
+                  <SelectTrigger className="w-full h-8 text-xs bg-secondary border-border" aria-label="Translation language">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -328,7 +328,7 @@ export default function DesktopFeedPage() {
         {/* RIGHT RAIL */}
         <aside className="sticky top-20 self-start h-fit space-y-6">
           <section>
-            <h3 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Sort</h3>
+            <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Sort</h2>
             <div className="flex flex-col gap-1">
               {(["newest", "random"] as const).map((s) => (
                 <button
@@ -346,7 +346,7 @@ export default function DesktopFeedPage() {
           </section>
 
           <section>
-            <h3 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Time range</h3>
+            <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">Time range</h2>
             <Button
               variant="outline"
               onClick={() => setRangeOpen(true)}
@@ -375,7 +375,7 @@ export default function DesktopFeedPage() {
                 <DialogHeader>
                   <DialogTitle>Pick a date range</DialogTitle>
                 </DialogHeader>
-                <Calendar
+                <LazyCalendar
                   mode="range"
                   selected={range}
                   onSelect={setRange}

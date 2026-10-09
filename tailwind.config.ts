@@ -14,7 +14,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        heading: ['Roboto Serif', 'ui-serif', 'Georgia', 'serif'],
+        heading: ['Roboto Serif Variable', 'Roboto Serif', 'ui-serif', 'Georgia', 'serif'],
         body: ['Roboto', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['Roboto Mono', 'ui-monospace', 'monospace'],
         brand: ['Lexend Deca', 'sans-serif'],
@@ -70,6 +70,10 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       keyframes: {
+        "hint-bounce": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-14px)" },
+        },
         "accordion-down": {
           from: {
             height: "0",
@@ -88,6 +92,7 @@ export default {
         },
       },
       animation: {
+        "hint-bounce": "hint-bounce 1.4s ease-in-out infinite",
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
       },

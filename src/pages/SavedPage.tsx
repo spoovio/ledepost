@@ -160,7 +160,7 @@ export default function SavedPage() {
               <ArrowUpDown className="w-3.5 h-3.5" /> Sort
             </div>
             <Select value={sortMode} onValueChange={(v) => updateSort(v as SortMode)}>
-              <SelectTrigger className="h-8 text-xs bg-secondary border-border w-44">
+              <SelectTrigger className="h-8 text-xs bg-secondary border-border w-44" aria-label="Sort saved stories">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

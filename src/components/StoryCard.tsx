@@ -1,5 +1,4 @@
 import { Bookmark, Globe, UserPlus, UserCheck, Loader2, Lock, Share2 } from "lucide-react";
-import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Story } from "@/hooks/useFeedData";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -271,13 +270,13 @@ function ActionBtn({
 }) {
   return (
     <button onClick={onClick} className="flex flex-col items-center gap-1">
-      <motion.div whileTap={{ scale: 1.25 }}>
+      <div className="transition-transform duration-150 active:scale-125">
         <Icon
           className={`w-6 h-6 ${spin ? "animate-spin" : ""} ${
             active ? `${fill ? "fill-primary" : ""} text-primary` : "text-foreground/80"
           }`}
         />
-      </motion.div>
+      </div>
       <span className="text-[9px] tracking-[0.15em] text-foreground/60">{label}</span>
     </button>
   );

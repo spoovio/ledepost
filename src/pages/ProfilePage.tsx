@@ -248,7 +248,7 @@ export default function ProfilePage() {
               <span className="text-sm font-medium">Translation Language</span>
             </div>
             <Select value={language} onValueChange={updateLanguage}>
-              <SelectTrigger className="w-36 h-8 text-xs bg-secondary border-border">
+              <SelectTrigger className="w-36 h-8 text-xs bg-secondary border-border" aria-label="Translation language">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -279,7 +279,7 @@ export default function ProfilePage() {
               <span className="text-sm font-medium">Feed Order</span>
             </div>
             <Select value={sortMode} onValueChange={(v) => setSortMode(v as "random" | "newest")}>
-              <SelectTrigger className="w-36 h-8 text-xs bg-secondary border-border">
+              <SelectTrigger className="w-36 h-8 text-xs bg-secondary border-border" aria-label="Feed order">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -1,6 +1,8 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, lazy, Suspense } from "react";
+
+// Desktop layout loads only on desktop screens.
+const DesktopFeedPage = lazy(() => import("./DesktopFeedPage"));
 import { useIsDesktop } from "@/hooks/use-mobile";
-import DesktopFeedPage from "./DesktopFeedPage";
 import { useFeedData } from "@/hooks/useFeedData";
 import SwipeUpHint from "@/components/SwipeUpHint";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,7 +15,7 @@ import { Filter } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import LazyCalendar from "@/components/LazyCalendar";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -27,7 +29,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 export default function FeedPage() {
   const isDesktop = useIsDesktop();
   if (isDesktop === undefined) return null;
-  if (isDesktop) return <DesktopFeedPage />;
+  if (isDesktop) return (
+    <Suspense fallback={null}>
+      <DesktopFeedPage />
+    </Suspense>
+  );
   return <MobileFeedPage />;
 }
 
@@ -242,7 +248,7 @@ function MobileFeedPage() {
                 </div>
                 <div className="border-t border-border pt-3 text-[10px] tracking-[0.2em] uppercase text-muted-foreground px-2">Time range</div>
                 <div>
-                  <Calendar
+                  <LazyCalendar
                     mode="range"
                     selected={range}
                     onSelect={setRange}

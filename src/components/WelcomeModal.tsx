@@ -93,7 +93,7 @@ export default function WelcomeModal() {
         </DialogHeader>
         <div className="flex items-center justify-between gap-3 pt-2">
           <Select value={lang} onValueChange={setLang}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[150px]" aria-label="Language">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
