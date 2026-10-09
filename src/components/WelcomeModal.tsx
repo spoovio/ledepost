@@ -10,7 +10,7 @@ const STORAGE_KEY = "ledepost-welcome-seen-v1";
 
 const TITLE_EN = "Welcome to Ledepost";
 const BODY_EN = [
-  "This app is currently in prototype phase.",
+  "This app is currently in beta.",
   "Sign-ups are capped at 100 readers. Once we hit the limit, new visitors can keep browsing the app as logged-out users.",
   "Whether you are logged in or not, we'd love to hear your feedback — tap the feedback link in the About page anytime.",
 ].join("\n\n");

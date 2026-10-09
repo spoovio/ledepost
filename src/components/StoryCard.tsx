@@ -124,7 +124,7 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
           <div className="flex items-center gap-2">
             <span className="font-brand font-normal text-sm text-primary">Ledepost</span>
             <span className="font-mono text-[9px] tracking-[0.2em] uppercase px-1.5 py-0.5 border border-primary/60 text-primary">
-              PROTOTYPE VERSION
+              BETA VERSION
             </span>
           </div>
           <NextUpdateCountdown className="block mt-1" />

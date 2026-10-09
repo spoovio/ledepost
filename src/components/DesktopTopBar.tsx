@@ -41,7 +41,7 @@ export default function DesktopTopBar() {
       <NavLink to="/" className="flex items-center gap-2 mr-8">
         <span className="font-brand font-normal text-sm text-primary">Ledepost</span>
         <span className="font-mono text-[9px] tracking-[0.2em] uppercase px-1.5 py-0.5 border border-primary/60 text-primary">
-          PROTOTYPE
+          BETA
         </span>
       </NavLink>
       <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1">

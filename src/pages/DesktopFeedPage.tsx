@@ -152,27 +152,55 @@ export default function DesktopFeedPage() {
         {/* LEFT RAIL */}
         <aside className="sticky top-20 self-start h-fit space-y-6">
           <section>
-            <h3 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-3">View</h3>
-            <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase">
-              <button
-                onClick={() => setFollowingOnly(false)}
-                className={cn("px-2 py-1 transition-colors", !followingOnly ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground")}
-              >
-                ALL
-              </button>
-              <span className="text-muted-foreground">|</span>
-              <button
-                onClick={() => setFollowingOnly(true)}
-                className={cn("px-2 py-1 transition-colors", followingOnly ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground")}
-              >
-                FOLLOWING
-              </button>
-            </div>
-          </section>
-
-          <section className="pt-2 border-t border-border">
             <NextUpdateCountdown />
           </section>
+
+          <div className="pt-5 border-t border-border space-y-6">
+            <section>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="paywall-desktop" className="text-sm cursor-pointer">
+                  Show paywalled
+                </Label>
+                <Switch
+                  id="paywall-desktop"
+                  checked={showPaywalled}
+                  onCheckedChange={setShowPaywalled}
+                  className="data-[state=checked]:bg-muted-foreground"
+                />
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="autotranslate-desktop" className="text-sm cursor-pointer">
+                  Auto-translate
+                </Label>
+                <Switch
+                  id="autotranslate-desktop"
+                  checked={autoTranslate}
+                  onCheckedChange={handleToggleAutoTranslate}
+                  className="data-[state=checked]:bg-muted-foreground"
+                />
+              </div>
+              <div className="mt-2">
+                <Select value={targetLang} onValueChange={handleChangeLanguage}>
+                  <SelectTrigger className="w-full h-8 text-xs bg-secondary border-border">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FEED_LANGUAGES.map((lang) => (
+                      <SelectItem key={lang.value} value={lang.value}>
+                        {lang.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground leading-snug">
+                Translate all stories to your selected language.
+              </p>
+            </section>
+          </div>
         </aside>
 
         {/* CENTER — story grid */}
@@ -198,10 +226,27 @@ export default function DesktopFeedPage() {
               ))}
             </div>
           )}
-          <div className="flex items-baseline justify-between mb-6 border-b border-border pb-3">
-            <h1 className="font-heading text-2xl font-semibold text-foreground">
-              Latest stories
-            </h1>
+          <div className="flex items-end justify-between mb-6 border-b border-border pb-3">
+            <div>
+              <h1 className="font-heading text-2xl font-semibold text-foreground">
+                Latest stories
+              </h1>
+                <div className="mt-2 -ml-2 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase">
+                  <button
+                    onClick={() => setFollowingOnly(false)}
+                    className={cn("px-2 py-1 transition-colors", !followingOnly ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground")}
+                  >
+                    ALL
+                  </button>
+                  <span className="text-muted-foreground">|</span>
+                  <button
+                    onClick={() => setFollowingOnly(true)}
+                    className={cn("px-2 py-1 transition-colors", followingOnly ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground")}
+                  >
+                    FOLLOWING
+                  </button>
+                </div>
+            </div>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1">
                 <button
@@ -359,50 +404,6 @@ export default function DesktopFeedPage() {
           </section>
 
 
-          <section>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="paywall-desktop" className="text-sm cursor-pointer">
-                Show paywalled
-              </Label>
-              <Switch
-                id="paywall-desktop"
-                checked={showPaywalled}
-                onCheckedChange={setShowPaywalled}
-                className="data-[state=checked]:bg-muted-foreground"
-              />
-            </div>
-          </section>
-
-          <section>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="autotranslate-desktop" className="text-sm cursor-pointer">
-                Auto-translate
-              </Label>
-              <Switch
-                id="autotranslate-desktop"
-                checked={autoTranslate}
-                onCheckedChange={handleToggleAutoTranslate}
-                className="data-[state=checked]:bg-muted-foreground"
-              />
-            </div>
-            <div className="mt-2">
-              <Select value={targetLang} onValueChange={handleChangeLanguage}>
-                <SelectTrigger className="w-full h-8 text-xs bg-secondary border-border">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {FEED_LANGUAGES.map((lang) => (
-                    <SelectItem key={lang.value} value={lang.value}>
-                      {lang.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground leading-snug">
-              Translate all stories to your selected language.
-            </p>
-          </section>
 
         </aside>
       </div>

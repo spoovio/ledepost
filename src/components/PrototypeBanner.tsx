@@ -38,7 +38,7 @@ export default function PrototypeBanner() {
   return (
     <div className="hidden lg:flex fixed top-0 left-0 right-0 z-50 h-8 items-center justify-center gap-3 bg-primary text-primary-foreground px-6 font-mono text-[11px] tracking-[0.15em] uppercase">
       <span>
-        We are currently in prototype phase. Sign-ups are capped at 100 readers.{" "}
+        We are currently in beta. Sign-ups are capped at 100 readers.{" "}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent(OPEN_WELCOME_EVENT))}
@@ -50,7 +50,7 @@ export default function PrototypeBanner() {
       <button
         type="button"
         onClick={dismissPrototypeBanner}
-        aria-label="Dismiss prototype notice"
+        aria-label="Dismiss beta notice"
         className="absolute right-3 top-1/2 -translate-y-1/2 opacity-80 hover:opacity-100"
       >
         <X className="w-3.5 h-3.5" />

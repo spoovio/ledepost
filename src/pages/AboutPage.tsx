@@ -134,7 +134,7 @@ export default function AboutPage() {
         <div className="flex items-center gap-2 mb-2">
           <h2 className="font-heading font-bold text-lg">Ledepost</h2>
           <span className="text-[10px] font-bold tracking-wider px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/30">
-            PROTOTYPE
+            BETA
           </span>
         </div>
         <p className="text-sm text-foreground/80">
@@ -147,10 +147,10 @@ export default function AboutPage() {
 
       <section className="bg-card border border-border rounded-lg p-5 mb-4">
         <h2 className="font-heading font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-2">
-          Prototype Notice
+          Beta Notice
         </h2>
         <p className="text-sm text-foreground/80">
-          This app is currently in prototype phase. Features may change, and you may encounter bugs or rough edges.
+          This app is currently in beta. Features may change, and you may encounter bugs or rough edges.
           Translations are machine-translated and accuracy is not guaranteed. Access is currently capped at 100 readers — if
           we're full, you can join the waitlist from the sign-up screen.
         </p>
