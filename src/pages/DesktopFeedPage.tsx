@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Globe, Loader2, CalendarIcon, ArrowUp, Share2, Clock, Shuffle, X } from "lucide-react";
+import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Globe, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -11,6 +11,7 @@ import { cn, formatDate, addUtm } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import LazyCalendar from "@/components/LazyCalendar";
 import { RETENTION_NOTE, isOutsideRetention } from "@/lib/retention";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import SummaryDialog from "@/components/SummaryDialog";
@@ -154,76 +155,6 @@ export default function DesktopFeedPage() {
             <NextUpdateCountdown />
           </section>
 
-          <div className="pt-5 border-t border-border space-y-5">
-            {/* Paywalled stories */}
-            <section>
-              <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-2">
-                Paywalled stories
-              </h2>
-              <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase" role="group" aria-label="Paywalled stories">
-                {([true, false] as const).map((v, i) => (
-                  <span key={String(v)} className="flex items-center gap-2">
-                    {i > 0 && <span className="text-muted-foreground" aria-hidden="true">|</span>}
-                    <button
-                      onClick={() => setShowPaywalled(v)}
-                      aria-pressed={showPaywalled === v}
-                      className={cn(
-                        "py-1 uppercase transition-colors",
-                        showPaywalled === v ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {v ? "Show" : "Hide"}
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </section>
-
-            {/* Translation */}
-            <section>
-              <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground mb-2">
-                Translate stories
-              </h2>
-              <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase" role="group" aria-label="Translate stories">
-                {([false, true] as const).map((v, i) => (
-                  <span key={String(v)} className="flex items-center gap-2">
-                    {i > 0 && <span className="text-muted-foreground" aria-hidden="true">|</span>}
-                    <button
-                      onClick={() => handleToggleAutoTranslate(v)}
-                      aria-pressed={autoTranslate === v}
-                      className={cn(
-                        "py-1 uppercase transition-colors",
-                        autoTranslate === v ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {v ? "On" : "Off"}
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="mt-2 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-muted-foreground">
-                <span>Into</span>
-                <Select value={targetLang} onValueChange={handleChangeLanguage}>
-                  <SelectTrigger
-                    aria-label="Translation language"
-                    className={cn(
-                      "h-auto w-auto gap-1 rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 font-mono text-[10px] tracking-[0.2em] uppercase shadow-none focus:ring-0 focus:ring-offset-0",
-                      autoTranslate ? "text-foreground" : "text-muted-foreground"
-                    )}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {FEED_LANGUAGES.map((lang) => (
-                      <SelectItem key={lang.value} value={lang.value}>
-                        {lang.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </section>
-          </div>
         </aside>
 
         {/* CENTER — story grid */}
@@ -322,6 +253,80 @@ export default function DesktopFeedPage() {
                   </button>
                 )}
               </div>
+              <span className="h-4 w-px bg-border" aria-hidden="true" />
+
+              {/* Paywalled stories */}
+              <button
+                onClick={() => setShowPaywalled((v) => !v)}
+                aria-pressed={!showPaywalled}
+                aria-label={showPaywalled ? "Hide paywalled stories" : "Show paywalled stories"}
+                title={showPaywalled ? "Hide paywalled stories" : "Paywalled stories hidden — click to show"}
+                className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground flex items-center gap-1.5", !showPaywalled && "bg-muted-foreground/25 text-foreground")}
+              >
+                <Lock className="w-4 h-4" />
+                {!showPaywalled && (
+                  <span className="font-mono text-[10px] tracking-[0.1em] uppercase">Hidden</span>
+                )}
+              </button>
+
+              {/* Translation */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    aria-label="Translate stories"
+                    title="Translate stories"
+                    className={cn("p-1.5 transition-colors text-muted-foreground hover:text-foreground flex items-center gap-1.5", autoTranslate && "bg-muted-foreground/25 text-foreground")}
+                  >
+                    <Languages className="w-4 h-4" />
+                    {autoTranslate && (
+                      <span className="font-mono text-[10px] tracking-[0.1em] uppercase">{targetLang}</span>
+                    )}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-56 space-y-3">
+                  <h2 className="font-mono text-[10px] tracking-[0.25em] uppercase text-muted-foreground">
+                    Translate stories
+                  </h2>
+          <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase" role="group" aria-label="Translate stories">
+                          {([false, true] as const).map((v, i) => (
+                            <span key={String(v)} className="flex items-center gap-2">
+                              {i > 0 && <span className="text-muted-foreground" aria-hidden="true">|</span>}
+                              <button
+                                onClick={() => handleToggleAutoTranslate(v)}
+                                aria-pressed={autoTranslate === v}
+                                className={cn(
+                                  "py-1 uppercase transition-colors",
+                                  autoTranslate === v ? "text-foreground font-bold" : "text-muted-foreground hover:text-foreground"
+                                )}
+                              >
+                                {v ? "On" : "Off"}
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-muted-foreground">
+                          <span>Into</span>
+                          <Select value={targetLang} onValueChange={handleChangeLanguage}>
+                            <SelectTrigger
+                              aria-label="Translation language"
+                              className={cn(
+                                "h-auto w-auto gap-1 rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 font-mono text-[10px] tracking-[0.2em] uppercase shadow-none focus:ring-0 focus:ring-offset-0",
+                                autoTranslate ? "text-foreground" : "text-muted-foreground"
+                              )}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {FEED_LANGUAGES.map((lang) => (
+                                <SelectItem key={lang.value} value={lang.value}>
+                                  {lang.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                </PopoverContent>
+              </Popover>
               <Dialog open={rangeOpen} onOpenChange={setRangeOpen}>
 
                 <DialogContent className="max-w-sm">
