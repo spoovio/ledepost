@@ -95,6 +95,8 @@ Never put the service-role key or any other secret in `.env` or in client code.
 Conventions:
 
 - Every table has RLS enabled. New tables in this project do **not** get API grants automatically, so each migration that creates a table must `GRANT` the needed privileges to `anon`/`authenticated` (see `20261009210000_grant_public_profiles_must_reads.sql`).
+- Newsroom owners can only change `content_mode`, `newsletter_url`, `support_url` and `social_links`. The trigger `guard_newsroom_owner_update` blocks owner changes to any other column. Admins, the SQL editor and service-role functions are not affected.
+- In RLS policies, write `(select auth.uid())` rather than `auth.uid()`, so it's evaluated once per query (Supabase performance advisor).
 - URL columns that end up in `href`s are constrained to `https://` in the database.
 - `must_reads` rows are filled from `stories` by a trigger (readers only send `story_slug`), so lists can't contain forged titles or links, and only `note` and `position` are updatable.
 - Newsroom ownership can be handed over with `public.transfer_newsroom_ownership(newsroom_id, email)` (SECURITY DEFINER, callable by signed-in users). Only the current owner can call it. The recipient must have a confirmed account whose email domain matches the newsroom's website, and must not already own a newsroom. Each user owns at most one newsroom. The function also adds an `ownership` notification for the new owner. The website calls it through the `transfer-newsroom` edge function, which then emails the new owner. A transfer only changes who manages the newsroom: its stories, updates, links and scraping are untouched.
