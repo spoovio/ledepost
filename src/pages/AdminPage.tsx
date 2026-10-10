@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import { formatDate, cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
+import LedepostLogo from "@/components/LedepostLogo";
 
 interface Claim {
   id: string;
@@ -166,7 +167,7 @@ export default function AdminPage() {
         <Link to="/profile" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
           <ArrowLeft className="w-4 h-4" /> Back
         </Link>
-        <span className="font-brand font-normal text-lg">Ledepost</span>
+        <LedepostLogo className="h-5" />
       </div>
 
       <span className="text-[10px] tracking-[0.25em] uppercase text-primary">[ ADMIN ]</span>

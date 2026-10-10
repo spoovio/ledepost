@@ -17,7 +17,6 @@ export default {
         heading: ['Roboto Serif Variable', 'Roboto Serif', 'ui-serif', 'Georgia', 'serif'],
         body: ['Roboto', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['Roboto Mono', 'ui-monospace', 'monospace'],
-        brand: ['Lexend Deca', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

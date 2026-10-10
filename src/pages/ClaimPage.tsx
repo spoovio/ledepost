@@ -11,6 +11,7 @@ import { ArrowLeft } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
+import LedepostLogo from "@/components/LedepostLogo";
 
 interface Newsroom {
   id: string;
@@ -134,7 +135,7 @@ export default function ClaimPage() {
         <Link to="/profile" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
           <ArrowLeft className="w-4 h-4" /> Back
         </Link>
-        <span className="font-brand font-normal text-lg">Ledepost</span>
+        <LedepostLogo className="h-5" />
       </div>
 
       <div className="max-w-md mx-auto">

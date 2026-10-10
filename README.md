@@ -136,7 +136,7 @@ Edge Function secrets (Supabase → Edge Functions → Secrets):
 | `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Optional sender overrides (default `noreply@ledepost.com`, `Ledepost`) |
 | `CRON_AUTH_TOKEN` | Legacy `cleanup-old-stories` |
 
-Every email starts with the Ledepost wordmark, loaded from `https://ledepost.com/email/ledepost-logo.png` (`public/email/`, the official wordmark with a transparent background). The shared header is `_shared/email-templates/logo.tsx`: `EmailLogo` for React Email templates, `emailLogoHtml()` for plain-HTML emails. Keep that file URL stable, because emails already sent still point to it.
+Every email starts with the Ledepost wordmark, loaded from `https://ledepost.com/email/ledepost-logo.png` (`public/email/`, rendered from `src/assets/ledepost-logo.svg`, the same file the site uses). The shared header is `_shared/email-templates/logo.tsx`: `EmailLogo` for React Email templates, `emailLogoHtml()` for plain-HTML emails. Keep that file URL stable, because emails already sent still point to it.
 
 Emails are sent from `noreply@ledepost.com`, which must stay an authenticated domain in Brevo (DKIM, DMARC and `brevo-code` records at the DNS provider).
 

@@ -62,8 +62,8 @@ const text = {
   margin: '0 0 25px',
 }
 const button = {
-  backgroundColor: '#000000',
-  color: '#ffffff',
+  backgroundColor: '#D97959', // Ledepost orange
+  color: '#121212',
   fontSize: '14px',
   borderRadius: '8px',
   padding: '12px 20px',

@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
 ${emailLogoHtml(SITE_URL)}
 <p>Hello,</p>
 <p>${from} has handed <strong>${name}</strong> over to you on Ledepost. You now manage its page: the stories that appear, updates to followers, and its newsletter, support and social links.</p>
-<p><a href="${link}" style="display:inline-block;background:#D97757;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px">Open the newsroom dashboard</a></p>
+<p><a href="${link}" style="display:inline-block;background:#D97959;color:#121212;padding:10px 16px;text-decoration:none;border-radius:6px">Open the newsroom dashboard</a></p>
 <p style="color:#555;font-size:13px">If you weren't expecting this, you can transfer it back or to someone else from the dashboard, or just reply to let us know.</p>
 <p style="color:#555;font-size:13px">Ledepost</p>
 </div>`,

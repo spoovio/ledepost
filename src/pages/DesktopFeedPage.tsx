@@ -21,6 +21,7 @@ import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 import type { Story } from "@/hooks/useFeedData";
 import { translate, getTranslationDisclaimer, AUTO_KEY, LANG_KEY } from "@/lib/translate";
 import { toast } from "sonner";
+import LedepostLogo from "@/components/LedepostLogo";
 
 
 const FEED_LANGUAGES = [
@@ -568,8 +569,8 @@ function StoryGridCard({
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-[repeating-linear-gradient(45deg,hsl(var(--secondary)),hsl(var(--secondary))_10px,hsl(var(--muted))_10px,hsl(var(--muted))_20px)]">
-            <span className="font-brand font-normal text-xs text-primary bg-background/85 px-2 py-1">
-              Ledepost
+            <span className="bg-background/85 px-2.5 py-1.5">
+              <LedepostLogo className="h-3.5" decorative />
             </span>
           </div>
         )}

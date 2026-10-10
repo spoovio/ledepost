@@ -13,6 +13,7 @@ import NextUpdateCountdown from "./NextUpdateCountdown";
 import { getAutoTranslateTarget, translate, getTranslationDisclaimer } from "@/lib/translate";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import LedepostLogo from "@/components/LedepostLogo";
 
 interface StoryCardProps {
   story: Story;
@@ -123,7 +124,7 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
         {/* Top meta strip — app name + BETA */}
         <div className="relative z-20 px-5 pt-3 pb-2 border-b border-border/60">
           <div className="flex items-center gap-2">
-            <span className="font-brand font-normal text-sm text-primary">Ledepost</span>
+            <LedepostLogo className="h-[15px]" />
             <span className="font-mono text-[9px] tracking-[0.2em] uppercase px-1.5 py-0.5 border border-primary/60 text-primary">
               BETA VERSION
             </span>
@@ -147,7 +148,7 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[repeating-linear-gradient(45deg,hsl(var(--secondary)),hsl(var(--secondary))_10px,hsl(var(--muted))_10px,hsl(var(--muted))_20px)]">
               <div className="bg-background/85 backdrop-blur-sm border border-border px-4 py-3 max-w-[80%] text-center">
-                <div className="font-brand font-normal text-sm text-primary mb-1">Ledepost</div>
+                <LedepostLogo className="h-4 mx-auto mb-1.5" />
                 <div className="text-[11px] tracking-[0.15em] uppercase text-foreground/80">No image</div>
                 <div className="text-[10px] text-muted-foreground mt-1 normal-case tracking-normal">
                   Featured image could not be fetched

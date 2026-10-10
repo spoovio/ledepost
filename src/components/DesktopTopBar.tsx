@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import NotificationsBell from "@/components/NotificationsBell";
 import { PROTO_BANNER_EVENT, isPrototypeBannerVisible } from "@/components/PrototypeBanner";
+import LedepostLogo from "@/components/LedepostLogo";
 
 
 const links = [
@@ -39,7 +40,7 @@ export default function DesktopTopBar() {
       )}
     >
       <NavLink to="/" className="flex items-center gap-2 mr-8">
-        <span className="font-brand font-normal text-sm text-primary">Ledepost</span>
+        <LedepostLogo className="h-[18px]" />
         <span className="font-mono text-[9px] tracking-[0.2em] uppercase px-1.5 py-0.5 border border-primary/60 text-primary">
           BETA
         </span>
