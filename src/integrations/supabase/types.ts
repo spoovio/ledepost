@@ -143,6 +143,30 @@ export type Database = {
           },
         ]
       }
+      newsroom_domain_changes: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          id: string
+          new_website: string
+          newsroom_id: string
+          old_website: string | null
+          reviewed: boolean
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_website: string
+          newsroom_id: string
+          old_website?: string | null
+          reviewed?: boolean
+        }
+        Update: {
+          reviewed?: boolean
+        }
+        Relationships: []
+      }
       newsroom_members: {
         Row: {
           created_at: string
@@ -278,6 +302,8 @@ export type Database = {
           logo_url: string | null
           name: string
           newsletter_url: string | null
+          pending_website: string | null
+          pending_website_requested_at: string | null
           social_links: Json
           sitemap_url: string | null
           slug: string
@@ -298,6 +324,8 @@ export type Database = {
           logo_url?: string | null
           name: string
           newsletter_url?: string | null
+          pending_website?: string | null
+          pending_website_requested_at?: string | null
           social_links?: Json
           sitemap_url?: string | null
           slug: string
@@ -318,6 +346,8 @@ export type Database = {
           logo_url?: string | null
           name?: string
           newsletter_url?: string | null
+          pending_website?: string | null
+          pending_website_requested_at?: string | null
           social_links?: Json
           sitemap_url?: string | null
           slug?: string
@@ -646,6 +676,14 @@ export type Database = {
       transfer_newsroom_ownership: {
         Args: { _new_owner_email: string; _newsroom_id: string }
         Returns: string
+      }
+      request_newsroom_move: {
+        Args: { _new_website: string; _newsroom_id: string }
+        Returns: string
+      }
+      cancel_newsroom_move: {
+        Args: { _newsroom_id: string }
+        Returns: undefined
       }
       newsroom_follower_count: {
         Args: { _newsroom_id: string }

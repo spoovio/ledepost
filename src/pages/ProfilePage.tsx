@@ -15,7 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import PublicProfileForm from "@/components/PublicProfileSettings";
 import { usePublicProfile } from "@/hooks/usePublicProfile";
 import { useMustReads } from "@/hooks/useMustReads";
-import TransferNewsroom from "@/components/TransferNewsroom";
+import TransferNewsroom, { newsroomDomain as newsroomDomainOf } from "@/components/TransferNewsroom";
 import DeleteAccount from "@/components/DeleteAccount";
 import {
   Select,
@@ -77,7 +77,7 @@ export default function ProfilePage() {
   const [emailInput, setEmailInput] = useState(user?.email ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
-  const [ownedNewsroom, setOwnedNewsroom] = useState<{ id: string; name: string; website: string | null } | null>(null);
+  const [ownedNewsroom, setOwnedNewsroom] = useState<{ id: string; name: string; website: string | null; pending_website?: string | null } | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -99,12 +99,12 @@ export default function ProfilePage() {
       });
     supabase
       .from("newsroom_members")
-      .select("newsroom_id, newsrooms(id, name, website)")
+      .select("newsroom_id, newsrooms(id, name, website, pending_website)")
       .eq("user_id", user.id)
       .eq("is_owner", true)
       .maybeSingle()
       .then(({ data }) => {
-        const nr = (data as { newsrooms: { id: string; name: string; website: string | null } | null } | null)?.newsrooms;
+        const nr = (data as { newsrooms: { id: string; name: string; website: string | null; pending_website: string | null } | null } | null)?.newsrooms;
         if (nr) setOwnedNewsroom(nr);
       });
   }, [user]);
@@ -118,9 +118,13 @@ export default function ProfilePage() {
     }
   })();
 
+  // While a newsroom is moving to a new website, the owner may switch to an email on the new domain.
+  const pendingDomain = newsroomDomainOf(ownedNewsroom?.pending_website ?? null);
+  const allowedDomains = [newsroomDomain, pendingDomain].filter(Boolean) as string[];
   const emailDomain = emailInput.split("@")[1]?.toLowerCase() ?? "";
   const emailDomainOk =
-    !newsroomDomain || (!!emailDomain && (emailDomain === newsroomDomain || emailDomain.endsWith("." + newsroomDomain)));
+    allowedDomains.length === 0 ||
+    (!!emailDomain && allowedDomains.some((d) => emailDomain === d || emailDomain.endsWith("." + d)));
   const nameChanged = fullName.trim() !== (savedName ?? "").trim();
   const emailChanged = !!user && emailInput.trim().toLowerCase() !== (user.email ?? "").toLowerCase();
 
@@ -140,7 +144,7 @@ export default function ProfilePage() {
   const saveEmail = async () => {
     if (!user || !emailChanged) return;
     if (!emailDomainOk) {
-      toast.error(`Email must be on @${newsroomDomain}`);
+      toast.error(`Email must be on @${allowedDomains.join(" or @")}`);
       return;
     }
     setSavingEmail(true);
@@ -300,7 +304,8 @@ export default function ProfilePage() {
               </div>
               {newsroomDomain && (
                 <p className={`text-xs mt-1 ${emailChanged && !emailDomainOk ? "text-destructive" : "text-muted-foreground"}`}>
-                  Your account is linked to {ownedNewsroom?.name}. Email must use @{newsroomDomain}.
+                  Your account is linked to {ownedNewsroom?.name}. Email must use @{newsroomDomain}
+                  {pendingDomain ? ` or, to finish the website move, @${pendingDomain}` : ""}.
                 </p>
               )}
               {emailChanged && emailDomainOk && (

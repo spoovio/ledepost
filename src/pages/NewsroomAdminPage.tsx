@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
-import TransferNewsroom from "@/components/TransferNewsroom";
+import TransferNewsroom, { newsroomDomain as websiteDomain } from "@/components/TransferNewsroom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
@@ -25,6 +25,7 @@ interface Newsroom {
   website: string | null;
   content_mode: "auto" | "curated" | "both";
   newsletter_url: string | null;
+  pending_website: string | null;
   support_url: string | null;
   social_links: unknown;
 }
@@ -79,6 +80,8 @@ export default function NewsroomAdminPage() {
   const [socialLinks, setSocialLinks] = useState<SocialLinks>({});
   const [savingLinks, setSavingLinks] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [moveUrl, setMoveUrl] = useState("");
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate("/auth?redirect=/newsroom-admin", { replace: true });
@@ -99,7 +102,7 @@ export default function NewsroomAdminPage() {
     }
     const { data: nr } = await supabase
       .from("newsrooms")
-      .select("id, name, slug, website, content_mode, newsletter_url, support_url, social_links")
+      .select("id, name, slug, website, content_mode, newsletter_url, support_url, social_links, pending_website")
       .eq("id", membership.newsroom_id)
       .maybeSingle();
     setNewsroom(nr as Newsroom | null);
@@ -199,6 +202,26 @@ export default function NewsroomAdminPage() {
     if (error) return toast.error(error.message);
     setSocialLinks(social);
     toast.success("Profile links saved");
+  };
+
+  const requestMove = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsroom) return;
+    setMoving(true);
+    const { error } = await supabase.rpc("request_newsroom_move", { _newsroom_id: newsroom.id, _new_website: moveUrl });
+    setMoving(false);
+    if (error) return toast.error(error.message);
+    setMoveUrl("");
+    toast.success("Move started. Now confirm an email on the new domain.");
+    load();
+  };
+
+  const cancelMove = async () => {
+    if (!newsroom) return;
+    const { error } = await supabase.rpc("cancel_newsroom_move", { _newsroom_id: newsroom.id });
+    if (error) return toast.error(error.message);
+    toast.success("Website move cancelled");
+    load();
   };
 
   const addStory = async (e: React.FormEvent) => {
@@ -597,6 +620,55 @@ export default function NewsroomAdminPage() {
           </section>
         </TabsContent>
       </Tabs>
+      {/* Website */}
+      <section className="mt-10 pt-6 border-t border-border">
+        <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Website</h2>
+        <p className="text-sm mb-3">
+          {newsroom.website ? (
+            <a href={newsroom.website} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+              {newsroom.website}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">No website on file</span>
+          )}
+        </p>
+        {newsroom.pending_website ? (
+          <div className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm space-y-2">
+            <p>
+              Moving to <strong>{newsroom.pending_website}</strong>.
+            </p>
+            <p className="text-muted-foreground text-xs">
+              To finish, change your login email to an address ending in{" "}
+              <strong className="text-foreground">@{websiteDomain(newsroom.pending_website)}</strong> in{" "}
+              <Link to="/profile" className="text-primary hover:underline">Profile → Account</Link>, then click the
+              confirmation link we email to it. The website switches as soon as you confirm.
+            </p>
+            <Button size="sm" variant="outline" onClick={cancelMove}>
+              Cancel move
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={requestMove} className="space-y-2">
+            <Label htmlFor="move-url" className="text-xs text-muted-foreground font-normal">
+              Has your newsroom moved to a new website? Enter the new address. You'll confirm it with an email on the new
+              domain.
+            </Label>
+            <div className="flex gap-2">
+              <Input
+                id="move-url"
+                value={moveUrl}
+                onChange={(e) => setMoveUrl(e.target.value)}
+                placeholder="https://newdomain.org"
+                inputMode="url"
+              />
+              <Button type="submit" variant="outline" disabled={moving || !moveUrl.trim()}>
+                {moving ? "Saving…" : "Start move"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </section>
+
       {/* Ownership */}
       <section className="mt-10 pt-6 border-t border-border">
         <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Ownership</h2>

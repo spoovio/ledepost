@@ -8,7 +8,7 @@ export interface NotificationItem {
   story_count: number;
   created_at: string;
   read_at: string | null;
-  kind: "story" | "update" | "ownership";
+  kind: "story" | "update" | "ownership" | "domain_change";
   newsroom: { name: string; slug: string } | null;
 }
 
@@ -44,7 +44,11 @@ export function useNotifications() {
         story_count: r.story_count,
         created_at: r.created_at,
         read_at: r.read_at,
-        kind: (r.kind === "update" || r.kind === "ownership" ? r.kind : "story") as "story" | "update" | "ownership",
+        kind: (["update", "ownership", "domain_change"].includes(r.kind) ? r.kind : "story") as
+          | "story"
+          | "update"
+          | "ownership"
+          | "domain_change",
         newsroom: Array.isArray(r.newsrooms) ? r.newsrooms[0] ?? null : r.newsrooms,
       }))
     );

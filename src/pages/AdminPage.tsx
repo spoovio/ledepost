@@ -20,6 +20,14 @@ interface Claim {
   created_at: string;
 }
 
+interface DomainChange {
+  id: string;
+  old_website: string | null;
+  new_website: string;
+  created_at: string;
+  newsrooms: { name: string; feed_url: string | null; sitemap_url: string | null } | null;
+}
+
 interface WaitlistRow {
   id: string;
   email: string;
@@ -45,6 +53,7 @@ export default function AdminPage() {
   const [claims, setClaims] = useState<Claim[]>([]);
   const [newsroomNames, setNewsroomNames] = useState<Record<string, string>>({});
   const [waitlist, setWaitlist] = useState<WaitlistRow[]>([]);
+  const [domainChanges, setDomainChanges] = useState<DomainChange[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const bannerVisible = usePrototypeBanner();
 
@@ -64,7 +73,7 @@ export default function AdminPage() {
   }, [user]);
 
   const load = useCallback(async () => {
-    const [{ data: cls }, { data: wl }, { data: subs }] = await Promise.all([
+    const [{ data: cls }, { data: wl }, { data: subs }, { data: moves }] = await Promise.all([
       supabase
         .from("newsroom_claims")
         .select("id, newsroom_id, user_id, email, method, status, notes, created_at")
@@ -80,7 +89,13 @@ export default function AdminPage() {
         .select("id, name, website, contact_email, location, notes, status, created_at")
         .eq("status", "pending")
         .order("created_at", { ascending: false }),
+      supabase
+        .from("newsroom_domain_changes")
+        .select("id, old_website, new_website, created_at, newsrooms(name, feed_url, sitemap_url)")
+        .eq("reviewed", false)
+        .order("created_at", { ascending: false }),
     ]);
+    setDomainChanges((moves as unknown as DomainChange[]) ?? []);
     setClaims((cls as Claim[]) ?? []);
     setWaitlist((wl as WaitlistRow[]) ?? []);
     setSubmissions((subs as Submission[]) ?? []);
@@ -92,6 +107,12 @@ export default function AdminPage() {
       setNewsroomNames(map);
     }
   }, []);
+
+  const markMoveReviewed = async (id: string) => {
+    const { error } = await supabase.from("newsroom_domain_changes").update({ reviewed: true }).eq("id", id);
+    if (error) return toast.error(error.message);
+    setDomainChanges((prev) => prev.filter((d) => d.id !== id));
+  };
 
   const updateSubmission = async (id: string, status: "approved" | "rejected") => {
     const { error } = await supabase
@@ -172,6 +193,34 @@ export default function AdminPage() {
 
       <span className="text-[10px] tracking-[0.25em] uppercase text-primary">[ ADMIN ]</span>
       <h1 className="font-heading font-bold text-2xl mt-2 mb-6">Admin</h1>
+
+      {domainChanges.length > 0 && (
+        <section className="mb-8">
+          <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-3">
+            Website moves to check ({domainChanges.length})
+          </h2>
+          <p className="text-xs text-muted-foreground mb-3">
+            These newsrooms moved to a new website. Update their feed or sitemap address in Supabase if needed, so
+            scraping keeps working, then mark them as checked.
+          </p>
+          <div className="space-y-3">
+            {domainChanges.map((d) => (
+              <div key={d.id} className="p-4 rounded border border-border text-sm">
+                <div className="font-semibold">{d.newsrooms?.name ?? "Newsroom"}</div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  {d.old_website ?? "—"} → <span className="text-foreground">{d.new_website}</span>
+                </div>
+                <div className="text-xs text-muted-foreground mt-1 break-all">
+                  Feed: {d.newsrooms?.feed_url ?? "—"} · Sitemap: {d.newsrooms?.sitemap_url ?? "—"}
+                </div>
+                <Button size="sm" variant="outline" className="mt-3" onClick={() => markMoveReviewed(d.id)}>
+                  Mark as checked
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mb-8">
         <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-3">

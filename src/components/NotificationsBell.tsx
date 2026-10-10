@@ -108,6 +108,8 @@ export default function NotificationsBell({ variant = "desktop", className }: Pr
                 to={
                   n.kind === "ownership"
                     ? "/newsroom-admin"
+                    : n.kind === "domain_change"
+                    ? "/admin"
                     : n.newsroom
                     ? n.kind === "update"
                       ? `/newsroom/${n.newsroom.slug}?tab=updates&new=${n.story_count}`
@@ -120,7 +122,12 @@ export default function NotificationsBell({ variant = "desktop", className }: Pr
                   !n.read_at && "bg-primary/5"
                 )}
               >
-                {n.kind === "ownership" ? (
+                {n.kind === "domain_change" ? (
+                  <div className="text-sm text-foreground leading-snug">
+                    <span className="font-medium">{n.newsroom?.name ?? "A newsroom"}</span> moved to a new website.{" "}
+                    <span className="text-primary">Check its feed settings</span>
+                  </div>
+                ) : n.kind === "ownership" ? (
                   <div className="text-sm text-foreground leading-snug">
                     You now manage <span className="font-medium">{n.newsroom?.name ?? "a newsroom"}</span> on Ledepost.{" "}
                     <span className="text-primary">Open the dashboard</span>

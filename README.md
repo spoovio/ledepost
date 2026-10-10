@@ -96,6 +96,7 @@ Conventions:
 
 - Every table has RLS enabled. New tables in this project do **not** get API grants automatically, so each migration that creates a table must `GRANT` the needed privileges to `anon`/`authenticated` (see `20261009210000_grant_public_profiles_must_reads.sql`).
 - Newsroom owners can only change `content_mode`, `newsletter_url`, `support_url` and `social_links`. The trigger `guard_newsroom_owner_update` blocks owner changes to any other column. Admins, the SQL editor and service-role functions are not affected.
+- **Website moves.** An owner starts a move with `request_newsroom_move(newsroom_id, url)`, which stores `newsrooms.pending_website`. The Profile page then lets them change their login email to the new domain. When Supabase applies the confirmed email change, the trigger `apply_newsroom_move_on_email_change` on `auth.users` swaps `website` to the pending one. It also logs the move in `newsroom_domain_changes` and sends admins a `domain_change` notification. Admins review moves on the admin page and update `feed_url`/`sitemap_url` if needed. `cancel_newsroom_move` clears a pending move.
 - In RLS policies, write `(select auth.uid())` rather than `auth.uid()`, so it's evaluated once per query (Supabase performance advisor).
 - URL columns that end up in `href`s are constrained to `https://` in the database.
 - `must_reads` rows are filled from `stories` by a trigger (readers only send `story_slug`), so lists can't contain forged titles or links, and only `note` and `position` are updatable.
