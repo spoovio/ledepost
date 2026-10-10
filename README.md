@@ -1,45 +1,161 @@
 # Ledepost
 
-Investigative journalism from independent newsrooms, in one feed — https://ledepost.com
+Investigative journalism from independent newsrooms, in one feed: https://ledepost.com
+
+Ledepost collects the latest stories published by independent investigative newsrooms and shows them in a single feed. Readers can follow newsrooms, save stories, translate them, and publish a shareable Must-Read list. Newsrooms can claim their page to manage their stories, post updates and add newsletter, support and social links.
+
+## Architecture
+
+```
+Browser (React SPA)  ──►  Supabase
+  Codeberg Pages            ├─ Postgres + row-level security (all app data)
+  ledepost.com              ├─ Auth (accounts, email confirmation)
+                            ├─ Edge Functions (Deno): scraping, translation, email
+                            └─ pg_cron: scraping, link checks, retention
+                                      │
+                                      ├──►  Brevo (transactional + auth email)
+                                      └──►  LibreTranslate (public instances)
+```
+
+There is no application server. The site is a static build. It talks to Supabase directly with the public (publishable) key, and the database enforces access with row-level security (RLS). Anything needing a secret runs in an Edge Function.
 
 ## Stack
 
-- **Frontend:** React + Vite + Tailwind (static site, hosted on Codeberg Pages)
-- **Backend:** Supabase (database, auth, edge functions in `supabase/functions`, scheduled jobs)
+| Layer | Technology |
+|---|---|
+| UI | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix), lucide-react, simple-icons |
+| Data fetching | `@supabase/supabase-js`, TanStack Query |
+| Fonts | Self-hosted via `@fontsource` (no third-party font requests) |
+| Backend | Supabase: Postgres, Auth, Edge Functions (Deno), pg_cron, pg_net |
+| Email | Brevo transactional API, templates in React Email |
+| Translation | LibreTranslate (public instances with fallbacks) |
+| Hosting | Codeberg Pages (git-pages), built by Forgejo Actions |
 
-## Run locally
+## Repository layout
 
-```sh
-npm install
-npm run dev        # http://localhost:8080
+```
+src/
+  pages/            Route components (lazy-loaded except the feed)
+  components/       Shared UI; components/ui is shadcn/ui
+  hooks/            Data and state hooks (useAuth, useFeedData, useUserData, useMustReads, …)
+  lib/              Helpers (translation client, social links, profile rules, retention)
+  integrations/supabase/
+                    Supabase client and generated database types (types.ts)
+public/             Static files copied as-is (icons, manifest, _redirects, sitemap, robots)
+supabase/
+  migrations/       SQL migrations, applied in filename order
+  functions/        Edge Functions (one folder each) and _shared code
+  config.toml       Per-function settings (e.g. verify_jwt)
+.forgejo/workflows/ CI: site deploy and manual function deploy
 ```
 
-The Supabase URL and public (anon) key are read from `.env`. They are safe to commit — access is controlled by row-level security in the database.
+## Local development
 
-## Deploy
+Requirements: Node.js 22 (same as CI) and npm.
 
-Every push to `main` builds the site and publishes `dist/` to Codeberg Pages via `.forgejo/workflows/deploy.yml`.
+```sh
+npm ci
+npm run dev          # http://localhost:8080
+```
 
-`public/_redirects` sends every path to `index.html`, so links like `/newsroom/123` or `/reset-password` load directly.
+| Script | What it does |
+|---|---|
+| `npm run dev` | Vite dev server with hot reload |
+| `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest |
 
-## Backend
+### Environment
 
-Database changes live in `supabase/migrations`, edge functions in `supabase/functions`.
+`.env` (committed) holds the public client settings:
 
-**Deploying functions:** on Codeberg go to Actions → "Deploy Supabase functions" → Run workflow, and list the functions to deploy. It needs the repo secret `SUPABASE_ACCESS_TOKEN` (a personal access token from supabase.com/dashboard/account/tokens).
+| Variable | Purpose |
+|---|---|
+| `VITE_SUPABASE_URL` | Project API URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Public anon key (safe to expose; access is enforced by RLS) |
+| `VITE_SUPABASE_PROJECT_ID` | Project ref |
 
-### Email (Brevo)
+Never put the service-role key or any other secret in `.env` or in client code.
 
-- `auth-email-hook` — Supabase Auth "Send Email" hook: sign-up, password reset, magic link, invite, email change, re-authentication.
-- `send-transactional-email` — app emails such as the feedback notification (templates in `_shared/transactional-email-templates`).
-- `handle-email-unsubscribe` — unsubscribe links.
+## Data model (main tables)
 
-Edge Function secrets (Supabase → Edge Functions → Secrets): `BREVO_API_KEY`, `SEND_EMAIL_HOOK_SECRET`. Emails are sent from `noreply@ledepost.com`, which must be an authenticated domain in Brevo.
+| Table | Contents |
+|---|---|
+| `newsrooms` | Newsroom profile, scraping config (`feed_url`, `sitemap_url`, `article_url_pattern`, `content_mode`), `newsletter_url`, `support_url`, `social_links` (jsonb) |
+| `stories` | Scraped or manually added stories; unique per `slug` and per `(newsroom_id, url)` |
+| `newsroom_members`, `newsroom_claims`, `newsroom_submissions` | Newsroom ownership and the claim/submission workflow |
+| `newsroom_updates` | Short posts from newsroom owners to their followers |
+| `profiles` | Private account data (name, email, account type) |
+| `public_profiles` | Opt-in public reader profile (`username`, `display_name`, `bio`, `is_public`) |
+| `must_reads` | A reader's ordered Must-Read list, storing a snapshot of each story |
+| `user_follows`, `user_bookmarks` | Follows and saved stories |
+| `notifications`, `feedback`, `user_roles` | In-app notifications, reader feedback, admin roles |
 
-### Hosting notes
+Conventions:
 
-ledepost.com points at Codeberg Pages with A `217.197.84.141` and AAAA `2a0a:4580:103f:c0de::2` (set at Papaki). Codeberg may change these addresses — watch their announcements.
+- Every table has RLS enabled. New tables in this project do **not** get API grants automatically, so each migration that creates a table must `GRANT` the needed privileges to `anon`/`authenticated` (see `20261009210000_grant_public_profiles_must_reads.sql`).
+- URL columns that end up in `href`s are constrained to `https://` in the database.
+- `must_reads` rows are filled from `stories` by a trigger (readers only send `story_slug`), so lists can't contain forged titles or links, and only `note` and `position` are updatable.
+- After changing the schema, regenerate `src/integrations/supabase/types.ts` (Supabase CLI: `supabase gen types typescript --project-id <ref>`).
+
+## Scheduled jobs (pg_cron)
+
+| Job | Schedule (UTC) | Action |
+|---|---|---|
+| `scrape-newsrooms-every-6h` | `0 */6 * * *` | Calls `scrape-newsrooms` to fetch new stories |
+| `prune-dead-stories-hourly` | `0 * * * *` | Calls `prune-dead-stories` to re-check story links |
+| `delete-old-stories-daily` | `0 3 * * *` | `public.delete_old_stories()` deletes stories published more than 3 months ago |
+
+The 3-month retention is mirrored in the UI by `src/lib/retention.ts`; keep the two in sync.
+
+## Edge Functions
+
+| Function | JWT | Purpose |
+|---|---|---|
+| `scrape-newsrooms` | off (cron) | Fetches RSS feeds or sitemaps, upserts into `stories`. First scrape of a newsroom goes back 90 days. |
+| `prune-dead-stories` | default | Checks story URLs and removes stories whose links have been dead for over 48 h |
+| `add-curated-story` | default | Lets a newsroom owner add a story by URL |
+| `confirm-newsroom-claim` | default | Approves a claim when the user's email domain matches the newsroom's website |
+| `translate` | off | Proxies LibreTranslate (`LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` optional; falls back to public instances) |
+| `auth-email-hook` | off (signed webhook) | Supabase Auth "Send Email" hook; renders templates and sends via Brevo |
+| `send-transactional-email` | on | App emails via Brevo, with `List-Unsubscribe` headers and logging to `email_send_log` |
+| `handle-email-unsubscribe` | off | One-click unsubscribe endpoint |
+| `cleanup-old-stories` | n/a | Legacy; superseded by `delete_old_stories()` and no longer scheduled |
+
+Edge Function secrets (Supabase → Edge Functions → Secrets):
+
+| Secret | Used by |
+|---|---|
+| `BREVO_API_KEY` | `_shared/brevo.ts` |
+| `SEND_EMAIL_HOOK_SECRET` | `auth-email-hook` (Standard Webhooks, `v1,whsec_…`) |
+| `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Optional sender overrides (default `noreply@ledepost.com`, `Ledepost`) |
+| `CRON_AUTH_TOKEN` | Legacy `cleanup-old-stories` |
+
+Emails are sent from `noreply@ledepost.com`, which must stay an authenticated domain in Brevo (DKIM, DMARC and `brevo-code` records at the DNS provider).
+
+## CI/CD
+
+**Site** (`.forgejo/workflows/deploy.yml`): runs on every push to `main`. Executes `npm ci && npm run build` and publishes `dist/` with `git-pages/action` to `ledepost.com` and `test.ledepost.com`. It also publishes a one-file site to `www.ledepost.com` that 301-redirects to the apex. `public/_redirects` (`/* /index.html 200`) provides the SPA fallback for deep links.
+
+**Edge Functions** (`.forgejo/workflows/deploy-functions.yml`): manual (`workflow_dispatch`). Takes a space-separated list of function names and runs `supabase functions deploy <fn> --project-ref … --use-api` for each. Requires the repository secret `SUPABASE_ACCESS_TOKEN`.
+
+**Database**: migrations are not applied by CI. Apply new files in `supabase/migrations` with the Supabase CLI (`supabase db push`) or by running them in the SQL editor, in filename order.
+
+Codeberg's hosted Actions runners require the repository to be public and under a free licence.
+
+## Hosting and DNS
+
+DNS is managed at Papaki.
+
+| Record | Value |
+|---|---|
+| `ledepost.com` A / AAAA | `217.197.84.141` / `2a0a:4580:103f:c0de::2` (Codeberg Pages) |
+| `www`, `test` CNAME | `codeberg.page` |
+| `_git-pages-forge-allowlist[.www\|.test]` TXT | `https://codeberg.org/spoovio/ledepost.git` |
+
+Codeberg may change the Pages addresses; watch their announcements. Codeberg Pages doesn't allow custom `Cache-Control` headers, so long-lived caching relies on Vite's hashed asset filenames, and icons are renamed when they change.
 
 ## Licence
 
-Copyright © 2026 Ledepost. Licensed under the GNU Affero General Public License v3.0 — see `LICENSE`. The Ledepost name and logo are not covered by this licence.
+Copyright © 2026 Ledepost. Licensed under the GNU Affero General Public License v3.0; see `LICENSE`. The Ledepost name and logo are not covered by this licence.
