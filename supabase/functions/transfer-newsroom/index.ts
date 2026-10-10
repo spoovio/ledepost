@@ -9,6 +9,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendWithBrevo, SITE_URL } from "../_shared/brevo.ts";
+import { emailLogoHtml } from "../_shared/email-templates/logo.tsx";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -55,6 +56,7 @@ Deno.serve(async (req: Request) => {
       to: email,
       subject: `You now manage ${newsroomName ?? "a newsroom"} on Ledepost`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
+${emailLogoHtml(SITE_URL)}
 <p>Hello,</p>
 <p>${from} has handed <strong>${name}</strong> over to you on Ledepost. You now manage its page: the stories that appear, updates to followers, and its newsletter, support and social links.</p>
 <p><a href="${link}" style="display:inline-block;background:#D97757;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px">Open the newsroom dashboard</a></p>

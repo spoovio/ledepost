@@ -10,6 +10,7 @@ import {
   Section,
   Text,
 } from 'npm:@react-email/components@0.0.22'
+import { EmailLogo } from '../email-templates/logo.tsx'
 import type { TemplateEntry } from './registry.ts'
 
 interface Props {
@@ -25,6 +26,7 @@ const FeedbackNotification = ({ message, fromEmail, userId, submittedAt }: Props
     <Preview>New Ledepost feedback{fromEmail ? ` from ${fromEmail}` : ''}</Preview>
     <Body style={main}>
       <Container style={container}>
+        <EmailLogo />
         <Heading style={h1}>New feedback received</Heading>
         <Text style={muted}>Someone just submitted feedback on Ledepost.</Text>
 
