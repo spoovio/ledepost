@@ -643,6 +643,10 @@ export type Database = {
         Args: { _newsroom_id: string; _user_id: string }
         Returns: boolean
       }
+      transfer_newsroom_ownership: {
+        Args: { _new_owner_email: string; _newsroom_id: string }
+        Returns: string
+      }
       newsroom_follower_count: {
         Args: { _newsroom_id: string }
         Returns: number

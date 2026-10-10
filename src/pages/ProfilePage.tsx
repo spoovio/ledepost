@@ -15,6 +15,8 @@ import { useAuth } from "@/hooks/useAuth";
 import PublicProfileForm from "@/components/PublicProfileSettings";
 import { usePublicProfile } from "@/hooks/usePublicProfile";
 import { useMustReads } from "@/hooks/useMustReads";
+import TransferNewsroom from "@/components/TransferNewsroom";
+import DeleteAccount from "@/components/DeleteAccount";
 import {
   Select,
   SelectContent,
@@ -68,7 +70,7 @@ export default function ProfilePage() {
   const { profile: publicProfile } = usePublicProfile();
   const { items: mustReadItems } = useMustReads();
   const mustReadCount = mustReadItems.length;
-  const [openDialog, setOpenDialog] = useState<"public" | "reading" | "account" | null>(null);
+  const [openDialog, setOpenDialog] = useState<"public" | "reading" | "account" | "transfer" | "delete" | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [savedName, setSavedName] = useState("");
@@ -305,7 +307,65 @@ export default function ProfilePage() {
                 <p className="text-xs text-muted-foreground mt-1">We'll send a confirmation link to the new address.</p>
               )}
             </div>
+
+            {ownedNewsroom && (
+              <div className="pt-4 border-t border-border">
+                <div className="text-sm font-medium">Your newsroom</div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  You manage {ownedNewsroom.name}. You can hand it over to a colleague at any time.
+                </p>
+                <Button variant="outline" size="sm" className="mt-2" onClick={() => setOpenDialog("transfer")}>
+                  Transfer to a colleague
+                </Button>
+              </div>
+            )}
+
+            <div className="pt-4 border-t border-border">
+              <div className="text-sm font-medium">Delete account</div>
+              <p className="text-xs text-muted-foreground mt-0.5">Permanently remove your account and everything in it.</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-2 -ml-3 text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={() => setOpenDialog("delete")}
+              >
+                Delete my account…
+              </Button>
+            </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Transfer newsroom (owners only) */}
+      {ownedNewsroom && (
+        <Dialog open={openDialog === "transfer"} onOpenChange={(o) => !o && setOpenDialog(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Transfer {ownedNewsroom.name}</DialogTitle>
+            </DialogHeader>
+            <TransferNewsroom
+              newsroom={ownedNewsroom}
+              onCancel={() => setOpenDialog("account")}
+              onDone={() => {
+                setOwnedNewsroom(null);
+                setOpenDialog(null);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Delete account */}
+      <Dialog open={openDialog === "delete"} onOpenChange={(o) => !o && setOpenDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete your account?</DialogTitle>
+          </DialogHeader>
+          <DeleteAccount
+            ownedNewsroom={ownedNewsroom}
+            onTransferFirst={() => setOpenDialog("transfer")}
+            onCancel={() => setOpenDialog(null)}
+          />
         </DialogContent>
       </Dialog>
     </div>

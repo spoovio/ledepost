@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
+import TransferNewsroom from "@/components/TransferNewsroom";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
@@ -76,6 +78,7 @@ export default function NewsroomAdminPage() {
   const [supportUrl, setSupportUrl] = useState("");
   const [socialLinks, setSocialLinks] = useState<SocialLinks>({});
   const [savingLinks, setSavingLinks] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate("/auth?redirect=/newsroom-admin", { replace: true });
@@ -594,6 +597,29 @@ export default function NewsroomAdminPage() {
           </section>
         </TabsContent>
       </Tabs>
+      {/* Ownership */}
+      <section className="mt-10 pt-6 border-t border-border">
+        <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Ownership</h2>
+        <p className="text-xs text-muted-foreground mb-3">
+          Leaving, or someone else should run this page? Hand {newsroom.name} over to a colleague.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => setTransferOpen(true)}>
+          Transfer to a colleague
+        </Button>
+      </section>
+
+      <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Transfer {newsroom.name}</DialogTitle>
+          </DialogHeader>
+          <TransferNewsroom
+            newsroom={{ id: newsroom.id, name: newsroom.name, website: newsroom.website }}
+            onCancel={() => setTransferOpen(false)}
+            onDone={() => navigate("/profile", { replace: true })}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

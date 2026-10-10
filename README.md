@@ -97,6 +97,8 @@ Conventions:
 - Every table has RLS enabled. New tables in this project do **not** get API grants automatically, so each migration that creates a table must `GRANT` the needed privileges to `anon`/`authenticated` (see `20261009210000_grant_public_profiles_must_reads.sql`).
 - URL columns that end up in `href`s are constrained to `https://` in the database.
 - `must_reads` rows are filled from `stories` by a trigger (readers only send `story_slug`), so lists can't contain forged titles or links, and only `note` and `position` are updatable.
+- Newsroom ownership can be handed over with `public.transfer_newsroom_ownership(newsroom_id, email)` (SECURITY DEFINER, callable by signed-in users). Only the current owner can call it. The recipient must have a confirmed account whose email domain matches the newsroom's website, and must not already own a newsroom. Each user owns at most one newsroom.
+- Deleting an account relies on `ON DELETE CASCADE` from `auth.users` for personal data. Any new table holding user data should reference `auth.users(id)` with `ON DELETE CASCADE` (or be cleaned up in `delete-account`).
 - After changing the schema, regenerate `src/integrations/supabase/types.ts` (Supabase CLI: `supabase gen types typescript --project-id <ref>`).
 
 ## Scheduled jobs (pg_cron)
@@ -117,6 +119,7 @@ The 3-month retention is mirrored in the UI by `src/lib/retention.ts`; keep the 
 | `prune-dead-stories` | default | Checks story URLs and removes stories whose links have been dead for over 48 h |
 | `add-curated-story` | default | Lets a newsroom owner add a story by URL |
 | `confirm-newsroom-claim` | default | Approves a claim when the user's email domain matches the newsroom's website |
+| `delete-account` | default | Deletes the caller's account: clears non-cascading references (`newsroom_claims.reviewed_by`, `notifications`, feedback email, waitlist) and then calls `auth.admin.deleteUser`. Owned newsrooms become unclaimed. |
 | `translate` | off | Proxies LibreTranslate (`LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` optional; falls back to public instances) |
 | `auth-email-hook` | off (signed webhook) | Supabase Auth "Send Email" hook; renders templates and sends via Brevo |
 | `send-transactional-email` | on | App emails via Brevo, with `List-Unsubscribe` headers and logging to `email_send_log` |
