@@ -106,7 +106,9 @@ export default function NotificationsBell({ variant = "desktop", className }: Pr
               <Link
                 key={n.id}
                 to={
-                  n.newsroom
+                  n.kind === "ownership"
+                    ? "/newsroom-admin"
+                    : n.newsroom
                     ? n.kind === "update"
                       ? `/newsroom/${n.newsroom.slug}?tab=updates&new=${n.story_count}`
                       : `/newsroom/${n.newsroom.slug}?new=${n.story_count}`
@@ -118,6 +120,12 @@ export default function NotificationsBell({ variant = "desktop", className }: Pr
                   !n.read_at && "bg-primary/5"
                 )}
               >
+                {n.kind === "ownership" ? (
+                  <div className="text-sm text-foreground leading-snug">
+                    You now manage <span className="font-medium">{n.newsroom?.name ?? "a newsroom"}</span> on Ledepost.{" "}
+                    <span className="text-primary">Open the dashboard</span>
+                  </div>
+                ) : (
                 <div className="text-sm text-foreground leading-snug">
                   <span className="font-medium">{n.newsroom?.name ?? "A newsroom"}</span>{" "}
                   published{" "}
@@ -128,6 +136,7 @@ export default function NotificationsBell({ variant = "desktop", className }: Pr
                     : n.story_count === 1 ? "story" : "stories"}
                   .
                 </div>
+                )}
                 <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-muted-foreground mt-1">
                   {timeAgo(n.created_at)}
                 </div>

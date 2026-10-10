@@ -41,17 +41,29 @@ export default function TransferNewsroom({
 
   const transfer = async () => {
     setBusy(true);
-    const { error } = await supabase.rpc("transfer_newsroom_ownership", {
-      _newsroom_id: newsroom.id,
-      _new_owner_email: email.trim(),
+    const { data, error } = await supabase.functions.invoke("transfer-newsroom", {
+      body: { newsroom_id: newsroom.id, email: email.trim() },
     });
     setBusy(false);
     if (error) {
-      toast.error(error.message || "Could not transfer the newsroom");
+      // The function returns a readable reason (wrong domain, no account, …) in the body.
+      let message = "Could not transfer the newsroom";
+      try {
+        const body = await (error as { context?: Response }).context?.json();
+        if (body?.error) message = body.error;
+      } catch {
+        /* keep the generic message */
+      }
+      toast.error(message);
       setConfirming(false);
       return;
     }
-    toast.success(`${newsroom.name} now belongs to ${email.trim()}`);
+    const emailed = (data as { emailed?: boolean } | null)?.emailed !== false;
+    toast.success(
+      emailed
+        ? `${newsroom.name} now belongs to ${email.trim()}. We've emailed them.`
+        : `${newsroom.name} now belongs to ${email.trim()}. We couldn't email them, so please let them know.`,
+    );
     onDone();
   };
 
@@ -70,8 +82,8 @@ export default function TransferNewsroom({
           Transfer <strong>{newsroom.name}</strong> to <strong>{email.trim()}</strong>?
         </p>
         <p className="text-sm text-muted-foreground">
-          They'll manage its stories, updates and links straight away. You'll lose access to the newsroom
-          dashboard. Your reader account stays as it is.
+          They'll manage its stories, updates and links straight away, and we'll let them know by email and in
+          the app. You'll lose access to the newsroom dashboard. Your reader account stays as it is.
         </p>
         <div className="flex gap-2">
           <Button variant="outline" className="flex-1" onClick={() => setConfirming(false)} disabled={busy}>

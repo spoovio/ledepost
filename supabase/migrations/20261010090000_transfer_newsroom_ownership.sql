@@ -55,6 +55,11 @@ BEGIN
     UPDATE public.profiles SET account_type = 'reader' WHERE user_id = caller;
   END IF;
 
+  -- Tell the new owner in the app (the bell). The email is sent by the
+  -- transfer-newsroom edge function after this succeeds.
+  INSERT INTO public.notifications (user_id, newsroom_id, kind, story_count)
+  VALUES (target, _newsroom_id, 'ownership', 0);
+
   RETURN newsroom_name;
 END;
 $$;
