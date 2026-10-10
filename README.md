@@ -162,6 +162,10 @@ DNS is managed at Papaki.
 
 Codeberg may change the Pages addresses; watch their announcements. Codeberg Pages doesn't allow custom `Cache-Control` headers, so long-lived caching relies on Vite's hashed asset filenames, and icons are renamed when they change.
 
+## Link previews
+
+Shared links show `public/social/ledepost-share.png` (1200×630), set via the Open Graph and Twitter tags in `index.html`. The site is a single-page app on static hosting, so every page shares this one preview. Social networks cache previews, so if you change the image, give it a new filename. You can refresh a cached preview with the networks' own debuggers, such as the Facebook Sharing Debugger or the LinkedIn Post Inspector.
+
 ## Licence
 
 Copyright © 2026 Ledepost. Licensed under the GNU Affero General Public License v3.0; see `LICENSE`. The Ledepost name and logo are not covered by this licence.
