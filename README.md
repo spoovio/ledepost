@@ -25,7 +25,7 @@ There is no application server. The site is a static build. It talks to Supabase
 |---|---|
 | UI | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix), lucide-react, simple-icons |
 | Data fetching | `@supabase/supabase-js`, TanStack Query |
-| Fonts | Self-hosted via `@fontsource` (no third-party font requests) |
+| Fonts | Self-hosted from `@fontsource`, trimmed to Latin, extended Latin, Greek and Cyrillic in `src/fonts.css` (no third-party font requests) |
 | Backend | Supabase: Postgres, Auth, Edge Functions (Deno), pg_cron, pg_net |
 | Email | Brevo transactional API, templates in React Email |
 | Translation | LibreTranslate (public instances with fallbacks) |
