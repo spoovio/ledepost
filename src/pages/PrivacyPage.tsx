@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
 const UPDATED = "13 October 2026";
-const CONTACT = "hello@spoovio.com";
+const CONTACT = "ledepost@spoovio.com";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -43,6 +43,22 @@ export default function PrivacyPage() {
         or tracking cookies, and we never sell your data. This page explains what we do keep, why, and who helps us run
         the service.
       </p>
+
+      <Section title="Who is responsible">
+        <p>Ledepost is operated by the data controller:</p>
+        <address className="not-italic rounded-md border border-border bg-card p-4 leading-relaxed">
+          <strong>SPOOVIO AUDIOVISUAL PRODUCTIONS</strong>
+          <br />
+          3is Septemvriou 144, 112 51 Athens, Greece
+          <br />
+          VAT number: EL801825901
+          <br />
+          General Commercial Registry (G.E.MI.) no.: 164061303000
+          <br />
+          Privacy contact:{" "}
+          <a href={`mailto:${CONTACT}`} className="text-primary hover:underline">{CONTACT}</a>
+        </address>
+      </Section>
 
       <Section title="If you just read">
         <p>
