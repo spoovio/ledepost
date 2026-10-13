@@ -1,5 +1,6 @@
 import { Bookmark, UserPlus, UserCheck, Loader2, Lock, Share2, Languages, Star } from "lucide-react";
 import { useMustReads } from "@/hooks/useMustReads";
+import { useStoryImage } from "@/lib/images";
 import { Link } from "react-router-dom";
 import { Story } from "@/hooks/useFeedData";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -37,26 +38,7 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
   const [translatedSummary, setTranslatedSummary] = useState<string | null>(null);
   const [sourceLang, setSourceLang] = useState<string | null>(null);
   const [targetLang, setTargetLang] = useState<string>(() => localStorage.getItem("investigator-language") || "en");
-  const [imageFailed, setImageFailed] = useState(false);
-  const [proxyAttempted, setProxyAttempted] = useState(false);
-  const [imgSrc, setImgSrc] = useState(story.featuredImage);
-
-  useEffect(() => {
-    setImgSrc(story.featuredImage);
-    setProxyAttempted(false);
-    setImageFailed(false);
-  }, [story.featuredImage]);
-
-  const handleImgError = () => {
-    if (!proxyAttempted && story.featuredImage) {
-      setProxyAttempted(true);
-      // wsrv.nl re-fetches the image server-side, bypassing hotlink/referer protection
-      // and transcodes webp/avif if the browser can't render them.
-      setImgSrc(`https://wsrv.nl/?url=${encodeURIComponent(story.featuredImage)}&output=jpg`);
-      return;
-    }
-    setImageFailed(true);
-  };
+  const image = useStoryImage(story.featuredImage, "100vw");
 
   const dateStr = formatDate(story.publishedAt);
 
@@ -134,11 +116,13 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
 
         {/* Featured image block — fills remaining space above content */}
         <div className="relative w-full flex-1 min-h-0 overflow-hidden bg-secondary">
-          {imgSrc && !imageFailed ? (
+          {!image.failed ? (
             <img
-              src={imgSrc}
+              src={image.src}
+              srcSet={image.srcSet}
+              sizes={image.sizes}
               alt={story.title}
-              onError={handleImgError}
+              onError={image.onError}
               loading={priority ? "eager" : "lazy"}
               decoding="async"
               referrerPolicy="no-referrer"

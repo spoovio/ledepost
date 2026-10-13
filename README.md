@@ -165,6 +165,10 @@ DNS is managed at Papaki.
 
 Codeberg may change the Pages addresses; watch their announcements. Codeberg Pages doesn't allow custom `Cache-Control` headers, so long-lived caching relies on Vite's hashed asset filenames, and icons are renamed when they change.
 
+## Images and privacy
+
+Story pictures are hotlinked from newsrooms but loaded through [wsrv.nl](https://wsrv.nl), which serves resized WebP copies (400/800/1200 px via `srcset`). The logic is in `src/lib/images.ts`, `useStoryImage`. If wsrv.nl fails, the original image loads, then the "No image" placeholder. wsrv.nl sees readers' IP addresses, which is disclosed on `/privacy` (`src/pages/PrivacyPage.tsx`). Keep that page in step with any new third-party service.
+
 ## Link previews
 
 Shared links show `public/social/ledepost-share.png` (1200×630), set via the Open Graph and Twitter tags in `index.html`. The site is a single-page app on static hosting, so every page shares this one preview. Social networks cache previews, so if you change the image, give it a new filename. You can refresh a cached preview with the networks' own debuggers, such as the Facebook Sharing Debugger or the LinkedIn Post Inspector.

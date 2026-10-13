@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Info, MessageSquare, X } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useState, useRef, useEffect } from "react";
@@ -287,6 +288,12 @@ export default function AboutPage() {
           spoovio.com →
         </a>
       </section>
+
+      <p className="text-xs text-muted-foreground text-center mt-6">
+        <Link to="/privacy" className="hover:text-foreground underline underline-offset-2">
+          Privacy
+        </Link>
+      </p>
     </div>
   );
 }

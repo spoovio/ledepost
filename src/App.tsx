@@ -11,6 +11,7 @@ const SavedPage = lazy(() => import("./pages/SavedPage"));
 const NewsroomPage = lazy(() => import("./pages/NewsroomPage"));
 const PublicProfilePage = lazy(() => import("./pages/PublicProfilePage"));
 const MustReadPage = lazy(() => import("./pages/MustReadPage"));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -64,6 +65,7 @@ const App = () => (
               <Route path="/newsroom-admin" element={<NewsroomAdminPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/unsubscribe" element={<UnsubscribePage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

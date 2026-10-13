@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X, Star } from "lucide-react";
 import { useMustReads } from "@/hooks/useMustReads";
+import { useStoryImage } from "@/lib/images";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useFeedData } from "@/hooks/useFeedData";
@@ -482,9 +483,7 @@ function StoryGridCard({
   onRequireSignIn: () => void;
 }) {
   const mustReads = useMustReads();
-  const [imgSrc, setImgSrc] = useState(story.featuredImage);
-  const [proxyAttempted, setProxyAttempted] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
+  const image = useStoryImage(story.featuredImage, "(min-width: 1280px) 30vw, (min-width: 1024px) 45vw, 100vw");
   const [translated, setTranslated] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [translatedTitle, setTranslatedTitle] = useState<string | null>(null);
@@ -493,15 +492,6 @@ function StoryGridCard({
   const [sourceLang, setSourceLang] = useState<string | null>(null);
 
   const dateStr = formatDate(story.publishedAt);
-
-  const handleImgError = () => {
-    if (!proxyAttempted && story.featuredImage) {
-      setProxyAttempted(true);
-      setImgSrc(`https://wsrv.nl/?url=${encodeURIComponent(story.featuredImage)}&output=jpg`);
-      return;
-    }
-    setImageFailed(true);
-  };
 
   const runTranslate = async (lang: string) => {
     setTranslating(true);
@@ -557,11 +547,13 @@ function StoryGridCard({
   return (
     <article className="group flex flex-col bg-card border border-border hover:border-primary/60 transition-colors">
       <button onClick={onOpen} className="relative aspect-[16/10] overflow-hidden bg-secondary text-left">
-        {imgSrc && !imageFailed ? (
+        {!image.failed ? (
           <img
-            src={imgSrc}
+            src={image.src}
+            srcSet={image.srcSet}
+            sizes={image.sizes}
             alt={story.title}
-            onError={handleImgError}
+            onError={image.onError}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"

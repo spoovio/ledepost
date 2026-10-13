@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { shareProfileLink } from "@/components/PublicProfileSettings";
 import { addUtm, cn, formatDate } from "@/lib/utils";
 import type { PublicProfile } from "@/lib/publicProfile";
+import { resizedImageUrl } from "@/lib/images";
 
 type State =
   | { status: "loading" }
@@ -178,7 +179,7 @@ export default function PublicProfilePage() {
                 </div>
                 {m.image_url && (
                   <img
-                    src={m.image_url}
+                    src={resizedImageUrl(m.image_url, 240)}
                     alt=""
                     loading="lazy"
                     referrerPolicy="no-referrer"

@@ -250,6 +250,12 @@ export default function AuthPage() {
                     ? "Create newsroom account"
                     : "Create account"}
             </Button>
+            {mode === "signup" && (
+              <p className="text-xs text-muted-foreground">
+                By creating an account you agree to how we handle your data, as described in our{" "}
+                <Link to="/privacy" className="text-primary hover:underline">privacy page</Link>.
+              </p>
+            )}
             {mode === "signin" && (
               <button
                 type="button"
