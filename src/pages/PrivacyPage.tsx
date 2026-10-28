@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
-const UPDATED = "13 October 2026";
+const UPDATED = "28 October 2026";
 const CONTACT = "ledepost@spoovio.com";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -105,9 +105,11 @@ export default function PrivacyPage() {
 
       <Section title="Translation">
         <p>
-          When you translate a story, its title and summary are sent to a public LibreTranslate server, an open-source
-          translation service. We send only the story text, nothing about you, and the request goes through our own
-          server, so the translation service doesn't see your IP address.
+          When you translate a story, its title and summary are sent to <strong>DeepL</strong>, a translation service
+          based in Germany (EU). If DeepL is unavailable, we use a public LibreTranslate server, an open-source
+          translation service, instead. We send only the story text, nothing about you, and the request goes through
+          our own server, so the translation service doesn't see your IP address. Translations are stored on our
+          server and reused for other readers, then deleted after 3 months.
         </p>
       </Section>
 
@@ -127,7 +129,8 @@ export default function PrivacyPage() {
             <strong>wsrv.nl</strong> with <strong>Cloudflare</strong>: resizes story pictures (see above).
           </li>
           <li>
-            <strong>LibreTranslate</strong> public servers: translate story text (see above).
+            <strong>DeepL</strong>, in Germany (EU), with <strong>LibreTranslate</strong> public servers as a backup:
+            translate story text (see above).
           </li>
         </ul>
         <p>Each of them processes data only to provide its service to us.</p>

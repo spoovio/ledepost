@@ -14,6 +14,7 @@ Browser (React SPA)  ──►  Supabase
                             └─ pg_cron: scraping, link checks, retention
                                       │
                                       ├──►  Brevo (transactional + auth email)
+                                      ├──►  DeepL (translation; LibreTranslate as backup)
                                       └──►  LibreTranslate (public instances)
 ```
 
@@ -28,7 +29,7 @@ There is no application server. The site is a static build. It talks to Supabase
 | Fonts | Self-hosted from `@fontsource`, trimmed to Latin, extended Latin, Greek and Cyrillic in `src/fonts.css` (no third-party font requests) |
 | Backend | Supabase: Postgres, Auth, Edge Functions (Deno), pg_cron, pg_net |
 | Email | Brevo transactional API, templates in React Email |
-| Translation | LibreTranslate (public instances with fallbacks) |
+| Translation | DeepL API, with LibreTranslate public instances as backup; results cached in `public.translations` |
 | Hosting | Codeberg Pages (git-pages), built by Forgejo Actions |
 
 ## Repository layout
@@ -91,6 +92,7 @@ Never put the service-role key or any other secret in `.env` or in client code.
 | `must_reads` | A reader's ordered Must-Read list, storing a snapshot of each story |
 | `user_follows`, `user_bookmarks` | Follows and saved stories |
 | `notifications`, `feedback`, `user_roles` | In-app notifications, reader feedback, admin roles |
+| `translations` | Shared translation cache: one row per (SHA-256 of original text, target language). Service role only |
 
 Conventions:
 
@@ -111,6 +113,7 @@ Conventions:
 | `scrape-newsrooms-every-6h` | `0 */6 * * *` | Calls `scrape-newsrooms` to fetch new stories |
 | `prune-dead-stories-hourly` | `0 * * * *` | Calls `prune-dead-stories` to re-check story links |
 | `delete-old-stories-daily` | `0 3 * * *` | `public.delete_old_stories()` deletes stories published more than 3 months ago |
+| `delete-old-translations-daily` | `15 3 * * *` | `public.delete_old_translations()` deletes cached translations older than 3 months |
 
 The 3-month retention is mirrored in the UI by `src/lib/retention.ts`; keep the two in sync.
 
@@ -124,7 +127,7 @@ The 3-month retention is mirrored in the UI by `src/lib/retention.ts`; keep the 
 | `confirm-newsroom-claim` | default | Approves a claim when the user's email domain matches the newsroom's website |
 | `transfer-newsroom` | default | Calls `transfer_newsroom_ownership` with the caller's credentials, then emails the new owner via Brevo |
 | `delete-account` | default | Deletes the caller's account: clears non-cascading references (`newsroom_claims.reviewed_by`, `notifications`, feedback email, waitlist) and then calls `auth.admin.deleteUser`. Owned newsrooms become unclaimed. |
-| `translate` | off | Proxies LibreTranslate (`LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` optional; falls back to public instances) |
+| `translate` | off | Translates up to 10 texts per call: shared cache in `public.translations` first, then DeepL (`DEEPL_API_KEY`), then LibreTranslate public instances (`LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` optional). The client in `src/lib/translate.ts` groups calls made within 25 ms into one request |
 | `auth-email-hook` | off (signed webhook) | Supabase Auth "Send Email" hook; renders templates and sends via Brevo |
 | `send-transactional-email` | on | App emails via Brevo, with `List-Unsubscribe` headers and logging to `email_send_log` |
 | `handle-email-unsubscribe` | off | One-click unsubscribe endpoint |
@@ -135,6 +138,7 @@ Edge Function secrets (Supabase → Edge Functions → Secrets):
 | Secret | Used by |
 |---|---|
 | `BREVO_API_KEY` | `_shared/brevo.ts` |
+| `DEEPL_API_KEY` | `translate` (keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`; without it, LibreTranslate is used) |
 | `SEND_EMAIL_HOOK_SECRET` | `auth-email-hook` (Standard Webhooks, `v1,whsec_…`) |
 | `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Optional sender overrides (default `noreply@ledepost.com`, `Ledepost`) |
 | `CRON_AUTH_TOKEN` | Legacy `cleanup-old-stories` |
