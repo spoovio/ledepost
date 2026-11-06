@@ -1,3 +1,4 @@
+import { fairShuffle, spaceByNewsroom } from "@/lib/feedOrder";
 import { useState, useMemo, useRef, useEffect, lazy, Suspense } from "react";
 
 // Desktop layout loads only on desktop screens.
@@ -99,8 +100,10 @@ function MobileFeedPage() {
     }
 
     if (sortMode === "newest") {
-      const sorted = [...dateFiltered].sort(
-        (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+      const sorted = spaceByNewsroom(
+        [...dateFiltered].sort(
+          (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+        )
       );
       if (sorted.length > 1 && !sorted[0].featuredImage) {
         const swapIdx = sorted.findIndex((s) => !!s.featuredImage);
@@ -112,20 +115,8 @@ function MobileFeedPage() {
       return sorted;
     }
 
-
-    // Shuffle randomly (stable for this session)
-    const shuffled = [...dateFiltered].sort(() => Math.random() - 0.5);
-
-    // Enforce newsroom spacing: same newsroom only after MIN_GAP other stories
-    const MIN_GAP = 3;
-    const result: typeof shuffled = [];
-    const pending = [...shuffled];
-    while (pending.length > 0) {
-      const recent = result.slice(-MIN_GAP).map((s) => s.newsroomId);
-      const idx = pending.findIndex((s) => !recent.includes(s.newsroomId));
-      const pickIdx = idx === -1 ? 0 : idx;
-      result.push(pending.splice(pickIdx, 1)[0]);
-    }
+    // Random order, fair to newsrooms that publish less often
+    const result = fairShuffle(dateFiltered);
     // Ensure the first story shown has a featured image (avoid leading with placeholder)
     if (result.length > 1 && !result[0].featuredImage) {
       const swapIdx = result.findIndex((s) => !!s.featuredImage);

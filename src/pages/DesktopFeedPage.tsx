@@ -1,3 +1,4 @@
+import { fairShuffle, spaceByNewsroom } from "@/lib/feedOrder";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Lock, Bookmark, UserPlus, UserCheck, LayoutGrid, Square, Loader2, CalendarIcon, Languages, ArrowUp, Share2, Clock, Shuffle, X, Star, MapPin, Newspaper } from "lucide-react";
@@ -466,11 +467,13 @@ export default function DesktopFeedPage() {
       });
     }
     if (sortMode === "newest") {
-      return [...base].sort(
-        (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+      return spaceByNewsroom(
+        [...base].sort(
+          (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+        )
       );
     }
-    return [...base].sort(() => Math.random() - 0.5);
+    return fairShuffle(base);
   }, [stories, followingOnly, userData.followedNewsrooms, location, showPaywalled, range, sortMode, newsroomById]);
 
   const PAGE_SIZE = 12;
