@@ -526,6 +526,7 @@ export type Database = {
           consecutive_failures: number
           created_at: string
           dead_since: string | null
+          featured_at: string | null
           featured_image: string | null
           id: string
           is_hidden: boolean
@@ -547,6 +548,7 @@ export type Database = {
           consecutive_failures?: number
           created_at?: string
           dead_since?: string | null
+          featured_at?: string | null
           featured_image?: string | null
           id?: string
           is_hidden?: boolean
@@ -568,6 +570,7 @@ export type Database = {
           consecutive_failures?: number
           created_at?: string
           dead_since?: string | null
+          featured_at?: string | null
           featured_image?: string | null
           id?: string
           is_hidden?: boolean
@@ -689,6 +692,7 @@ export type Database = {
         Args: { _newsroom_id: string }
         Returns: number
       }
+      newsroom_location_options: { Args: never; Returns: string[] }
       normalize_url: { Args: { _url: string }; Returns: string }
       reader_signup_status: { Args: never; Returns: Json }
     }

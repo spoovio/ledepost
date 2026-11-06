@@ -1,15 +1,20 @@
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { useFeedData, Story } from "@/hooks/useFeedData";
 import { useUserData } from "@/hooks/useUserData";
-import { ArrowLeft, ExternalLink, Mail, HeartHandshake } from "lucide-react";
+import { useMustReads } from "@/hooks/useMustReads";
+import { ArrowLeft, ExternalLink, Mail, HeartHandshake, Bookmark, Star, Share2, Search, X, Pin, MapPin } from "lucide-react";
 import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import SummaryDialog from "@/components/SummaryDialog";
 import TranslatedText from "@/components/TranslatedText";
 import { formatDate, cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
+import { resizedImageUrl } from "@/lib/images";
+import { shareStoryLink } from "@/lib/share";
+import { matchesSearch } from "@/lib/search";
 
 interface UpdateRow {
   id: string;
@@ -18,6 +23,8 @@ interface UpdateRow {
   link_url: string | null;
   created_at: string;
 }
+
+const byNewest = (a: Story, b: Story) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
 
 export default function NewsroomPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +37,7 @@ export default function NewsroomPage() {
   const [tab, setTab] = useState<"stories" | "updates">(
     searchParams.get("tab") === "updates" ? "updates" : "stories"
   );
+  const [query, setQuery] = useState("");
   const newParam = searchParams.get("new");
   const newCount = newParam ? Math.max(0, parseInt(newParam, 10) || 0) : 0;
   const [updates, setUpdates] = useState<UpdateRow[]>([]);
@@ -43,6 +51,12 @@ export default function NewsroomPage() {
     const next = new URLSearchParams(searchParams);
     next.delete("new");
     setSearchParams(next, { replace: true });
+  };
+
+  const switchTab = (next: "stories" | "updates") => {
+    setTab(next);
+    setQuery("");
+    clearNewFilter();
   };
 
   useEffect(() => {
@@ -69,6 +83,37 @@ export default function NewsroomPage() {
       });
   }, [newsroom]);
 
+  const newsroomStories = useMemo(
+    () => (newsroom ? stories.filter((s) => s.newsroomId === newsroom.id).sort(byNewest) : []),
+    [stories, newsroom]
+  );
+
+  // Pinned by the newsroom, in the order they were pinned.
+  const featuredStories = useMemo(
+    () =>
+      newsroomStories
+        .filter((s) => s.featuredAt)
+        .sort((a, b) => new Date(a.featuredAt!).getTime() - new Date(b.featuredAt!).getTime()),
+    [newsroomStories]
+  );
+
+  const searching = query.trim().length > 0;
+
+  const storyList = useMemo(() => {
+    if (searching) return newsroomStories.filter((s) => matchesSearch(query, s.title, s.summary));
+    if (newCount > 0) {
+      return [...newsroomStories]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, newCount);
+    }
+    return newsroomStories.filter((s) => !s.featuredAt);
+  }, [newsroomStories, searching, query, newCount]);
+
+  const updateList = useMemo(() => {
+    if (searching) return updates.filter((u) => matchesSearch(query, u.title, u.body));
+    return newCount > 0 ? updates.slice(0, newCount) : updates;
+  }, [updates, searching, query, newCount]);
+
   if (!newsroom) {
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
@@ -77,19 +122,24 @@ export default function NewsroomPage() {
     );
   }
 
-  const newsroomStories = stories.filter((s) => s.newsroomId === newsroom.id);
   const isFollowing = userData.isFollowing(newsroom.id);
+  const showFeatured = tab === "stories" && !searching && newCount === 0 && featuredStories.length > 0;
 
   return (
-    <div className={cn("min-h-screen pb-20 max-w-lg mx-auto", bannerVisible ? "lg:pt-[88px]" : "lg:pt-14")}>
+    <div className={cn("min-h-screen pb-20 max-w-lg lg:max-w-3xl mx-auto", bannerVisible ? "lg:pt-[88px]" : "lg:pt-14")}>
       <div className="p-4">
         <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground mb-4">
           <ArrowLeft className="w-4 h-4" /> Back
         </Link>
 
-        <h1 className="font-heading font-bold text-xl mb-4">{newsroom.name}</h1>
+        <h1 className="font-heading font-bold text-xl">{newsroom.name}</h1>
+        {newsroom.location && (
+          <p className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+            <MapPin className="w-3 h-3" /> {newsroom.location}
+          </p>
+        )}
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 lg:max-w-md gap-2 mt-4">
           <Button
             variant={isFollowing ? "secondary" : "default"}
             onClick={() => userData.toggleFollow(newsroom.id)}
@@ -140,7 +190,7 @@ export default function NewsroomPage() {
 
       <div className="px-4 mt-2 flex gap-2 border-b border-border">
         <button
-          onClick={() => { setTab("stories"); clearNewFilter(); }}
+          onClick={() => switchTab("stories")}
           className={`pb-2 px-1 text-xs uppercase tracking-wider ${
             tab === "stories" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"
           }`}
@@ -148,7 +198,7 @@ export default function NewsroomPage() {
           Stories ({newsroomStories.length})
         </button>
         <button
-          onClick={() => { setTab("updates"); clearNewFilter(); }}
+          onClick={() => switchTab("updates")}
           className={`pb-2 px-1 text-xs uppercase tracking-wider ${
             tab === "updates" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"
           }`}
@@ -157,24 +207,68 @@ export default function NewsroomPage() {
         </button>
       </div>
 
+      {/* Search within this newsroom only */}
+      <div className="px-4 mt-4">
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tab === "stories" ? `Search ${newsroom.name} stories` : `Search ${newsroom.name} updates`}
+            aria-label={tab === "stories" ? `Search ${newsroom.name} stories` : `Search ${newsroom.name} updates`}
+            className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {searching && (
+            <button
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {searching && (
+          <p className="text-xs text-muted-foreground mt-2" aria-live="polite">
+            {tab === "stories" ? storyList.length : updateList.length}{" "}
+            {(tab === "stories" ? storyList.length : updateList.length) === 1 ? "result" : "results"} in {newsroom.name}
+          </p>
+        )}
+      </div>
+
       {tab === "stories" ? (
-        <div className="px-4 mt-4 space-y-3">
-          {(newCount > 0
-            ? [...newsroomStories].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, newCount)
-            : newsroomStories
-          ).map((s) => (
-            <div key={s.id} className="p-4 rounded-lg bg-card border border-border">
-              <h3 className="font-heading font-semibold text-sm mb-1"><TranslatedText text={s.title} /></h3>
-              <p className="text-xs text-muted-foreground line-clamp-2 mb-2"><TranslatedText text={s.summary} /></p>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  {formatDate(s.publishedAt)}
-                </span>
-                <button onClick={() => setOpenStory(s)} className="text-xs text-primary">Read more</button>
-              </div>
-            </div>
-          ))}
-          {newCount > 0 && newsroomStories.length > newCount && (
+        <div className="px-4 mt-4">
+          {showFeatured && (
+            <>
+              <section aria-label="Featured stories">
+                <h2 className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-primary mb-2">
+                  <Pin className="w-3 h-3" /> Featured
+                </h2>
+                <div className="space-y-3">
+                  {featuredStories.map((s) => (
+                    <StoryRow key={s.id} story={s} featured badge={false} onOpen={() => setOpenStory(s)} />
+                  ))}
+                </div>
+              </section>
+              {storyList.length > 0 && (
+                <h2 className="font-mono text-[10px] tracking-[0.2em] uppercase text-muted-foreground mt-6 mb-2">
+                  Latest
+                </h2>
+              )}
+            </>
+          )}
+          <div className="space-y-3">
+            {storyList.map((s) => (
+              <StoryRow key={s.id} story={s} featured={!!s.featuredAt && searching} badge onOpen={() => setOpenStory(s)} />
+            ))}
+          </div>
+          {storyList.length === 0 && !showFeatured && (
+            <p className="text-sm text-muted-foreground">
+              {searching ? "No stories match your search." : "No stories yet."}
+            </p>
+          )}
+          {!searching && newCount > 0 && newsroomStories.length > newCount && (
             <button
               onClick={clearNewFilter}
               className="w-full text-center text-xs text-primary font-mono uppercase tracking-wider py-2"
@@ -185,7 +279,7 @@ export default function NewsroomPage() {
         </div>
       ) : (
         <div className="px-4 mt-4 space-y-3">
-          {(newCount > 0 ? updates.slice(0, newCount) : updates).map((u) => (
+          {updateList.map((u) => (
             <div key={u.id} className="p-4 rounded-lg bg-card border border-border">
               <h3 className="font-heading font-semibold text-sm mb-1">{u.title}</h3>
               <p className="text-sm mb-2">{u.body}</p>
@@ -199,7 +293,7 @@ export default function NewsroomPage() {
               </div>
             </div>
           ))}
-          {newCount > 0 && updates.length > newCount && (
+          {!searching && newCount > 0 && updates.length > newCount && (
             <button
               onClick={clearNewFilter}
               className="w-full text-center text-xs text-primary font-mono uppercase tracking-wider py-2"
@@ -207,13 +301,114 @@ export default function NewsroomPage() {
               See all updates ({updates.length})
             </button>
           )}
-          {updates.length === 0 && (
-            <p className="text-sm text-muted-foreground">No updates yet.</p>
+          {updateList.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {searching ? "No updates match your search." : "No updates yet."}
+            </p>
           )}
         </div>
       )}
 
       <SummaryDialog story={openStory} open={!!openStory} onOpenChange={(o) => !o && setOpenStory(null)} />
     </div>
+  );
+}
+
+function StoryRow({
+  story,
+  featured,
+  badge,
+  onOpen,
+}: {
+  story: Story;
+  featured: boolean;
+  /** Show the "Featured" label on the card (not needed inside the Featured section). */
+  badge: boolean;
+  onOpen: () => void;
+}) {
+  const userData = useUserData();
+  const mustReads = useMustReads();
+  const saved = userData.isBookmarked(story.id);
+  const starred = mustReads.isMustRead(story.id);
+
+  return (
+    <article
+      className={cn(
+        "flex gap-3 p-3 rounded-lg bg-card border",
+        featured ? "border-primary/50" : "border-border"
+      )}
+    >
+      <StoryThumb src={story.featuredImage} onClick={onOpen} />
+      <div className="min-w-0 flex-1 flex flex-col">
+        {featured && badge && (
+          <span className="inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.2em] uppercase text-primary mb-1">
+            <Pin className="w-2.5 h-2.5" /> Featured
+          </span>
+        )}
+        <h3
+          onClick={onOpen}
+          className="font-heading font-semibold text-sm leading-snug mb-1 cursor-pointer hover:text-primary transition-colors"
+        >
+          <TranslatedText text={story.title} />
+        </h3>
+        <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+          <TranslatedText text={story.summary} />
+        </p>
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{formatDate(story.publishedAt)}</span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => userData.toggleBookmark(story.id)}
+              aria-label={saved ? "Remove from saved stories" : "Save story"}
+              aria-pressed={saved}
+              title={saved ? "Saved" : "Save"}
+              className={cn("p-0.5 transition-colors", saved ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+            >
+              <Bookmark className={cn("w-4 h-4", saved && "fill-primary")} />
+            </button>
+            <button
+              onClick={() => mustReads.toggle(story.id)}
+              aria-label={starred ? "Remove from your Must-Read list" : "Add to your Must-Read list"}
+              aria-pressed={starred}
+              title={starred ? "In your Must-Read list" : "Add to your Must-Read list"}
+              className={cn("p-0.5 transition-colors", starred ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+            >
+              <Star className={cn("w-4 h-4", starred && "fill-primary")} />
+            </button>
+            <button
+              onClick={() => shareStoryLink(story.title, story.url)}
+              aria-label="Share"
+              title="Share"
+              className="p-0.5 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Share2 className="w-4 h-4" />
+            </button>
+            <button onClick={onOpen} className="hidden sm:inline text-xs text-primary whitespace-nowrap">
+              Read more
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function StoryThumb({ src, onClick }: { src: string; onClick: () => void }) {
+  // 0 = resized copy, 1 = original, 2 = hide
+  const [stage, setStage] = useState(0);
+  useEffect(() => setStage(0), [src]);
+  if (!src || !/^https?:\/\//i.test(src) || stage === 2) return null;
+  return (
+    <button onClick={onClick} className="shrink-0 self-start" tabIndex={-1} aria-hidden="true">
+      <img
+        src={stage === 0 ? resizedImageUrl(src, 240) : src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setStage((s) => s + 1)}
+        className="w-20 h-20 sm:w-28 sm:h-20 object-cover bg-secondary rounded"
+      />
+    </button>
   );
 }

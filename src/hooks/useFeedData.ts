@@ -21,6 +21,8 @@ export interface Story {
   updatedAt: string;
   createdAt: string;
   url: string;
+  /** When the newsroom pinned this story to the top of its page, if it did. */
+  featuredAt: string | null;
 }
 
 const FALLBACK_IMG = "/placeholder.svg";
@@ -54,12 +56,30 @@ export function cleanText(s: string): string {
 }
 
 async function fetchAll(): Promise<{ newsrooms: Newsroom[]; stories: Story[] }> {
-  const [nrRes, stRes] = await Promise.all([
+  const storyColumns =
+    "id, slug, newsroom_id, title, summary, featured_image, published_at, updated_at, created_at, url, is_hidden";
+  const loadStories = (columns: string) =>
+    supabase.from("stories").select(columns).eq("is_hidden", false).order("published_at", { ascending: false });
+  const [nrRes, firstStRes] = await Promise.all([
     supabase.from("newsrooms").select("id, slug, name, logo_url, location, description, website, is_paywalled"),
-    supabase.from("stories").select("id, slug, newsroom_id, title, summary, featured_image, published_at, updated_at, created_at, url, is_hidden").eq("is_hidden", false).order("published_at", { ascending: false }),
+    loadStories(`${storyColumns}, featured_at`),
   ]);
+  // Before the featured-stories migration has run, featured_at doesn't exist
+  // yet; fall back to the old columns so the feed keeps working.
+  const stRes = firstStRes.error ? await loadStories(storyColumns) : firstStRes;
   const nrRows = nrRes.data ?? [];
-  const stRows = stRes.data ?? [];
+  const stRows = (stRes.data ?? []) as unknown as Array<{
+    slug: string;
+    newsroom_id: string;
+    title: string;
+    summary: string | null;
+    featured_image: string | null;
+    published_at: string;
+    updated_at: string | null;
+    created_at: string;
+    url: string | null;
+    featured_at?: string | null;
+  }>;
   const byId = new Map(nrRows.map((n) => [n.id, n.slug]));
   const newsrooms: Newsroom[] = nrRows.map((n) => ({
     id: n.slug,
@@ -80,8 +100,9 @@ async function fetchAll(): Promise<{ newsrooms: Newsroom[]; stories: Story[] }> 
       featuredImage: s.featured_image ?? "",
       publishedAt: s.published_at,
       updatedAt: s.updated_at ?? s.published_at,
-      createdAt: (s as { created_at?: string }).created_at ?? s.published_at,
+      createdAt: s.created_at ?? s.published_at,
       url: s.url ?? "",
+      featuredAt: s.featured_at ?? null,
     }));
   return { newsrooms, stories };
 }

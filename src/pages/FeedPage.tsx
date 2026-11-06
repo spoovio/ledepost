@@ -20,6 +20,7 @@ import { RETENTION_NOTE, isOutsideRetention } from "@/lib/retention";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { feedLocationOptions, REGION_HINTS } from "@/lib/locations";
 import {
   Popover,
   PopoverContent,
@@ -51,11 +52,7 @@ function MobileFeedPage() {
   const [showPaywalled, setShowPaywalled] = useState(true);
   const feedContainerRef = useRef<HTMLDivElement>(null);
 
-  const locations = useMemo(() => {
-    const set = new Set<string>();
-    newsrooms.forEach((n) => n.location && set.add(n.location));
-    return Array.from(set).sort();
-  }, [newsrooms]);
+  const locations = useMemo(() => feedLocationOptions(newsrooms.map((n) => n.location)), [newsrooms]);
 
   const newsroomLocationById = useMemo(() => {
     const map = new Map<string, string>();
@@ -201,10 +198,13 @@ function MobileFeedPage() {
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button
-              aria-label="Filter by time range"
-              className="h-9 w-9 bg-card/80 backdrop-blur-sm border border-border rounded-none flex items-center justify-center"
+              aria-label={location !== "all" ? `Filters (location: ${location})` : "Filters"}
+              className="relative h-9 w-9 bg-card/80 backdrop-blur-sm border border-border rounded-none flex items-center justify-center"
             >
               <Filter className="w-4 h-4 text-foreground" />
+              {(location !== "all" || !showPaywalled || !!range?.from) && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-primary border border-background" aria-hidden="true" />
+              )}
             </button>
           </PopoverTrigger>
 
@@ -297,7 +297,33 @@ function MobileFeedPage() {
                   >
                     All locations
                   </button>
-                  {locations.map((loc) => (
+                  <div className="text-[10px] tracking-[0.2em] uppercase text-muted-foreground px-2 pt-2 pb-1">
+                    Several countries
+                  </div>
+                  {locations.regions.map((loc) => (
+                    <button
+                      key={loc}
+                      onClick={() => {
+                        setLocation(loc);
+                        setOpen(false);
+                      }}
+                      className={cn(
+                        "text-left text-sm px-2 py-1.5 rounded hover:bg-accent",
+                        location === loc && "bg-accent text-accent-foreground font-medium"
+                      )}
+                    >
+                      {loc}
+                      <span className={cn("block text-[11px] font-normal", location === loc ? "opacity-80" : "text-muted-foreground")}>
+                        {REGION_HINTS[loc]}
+                      </span>
+                    </button>
+                  ))}
+                  {locations.countries.length > 0 && (
+                    <div className="text-[10px] tracking-[0.2em] uppercase text-muted-foreground px-2 pt-2 pb-1 border-t border-border mt-1">
+                      Countries
+                    </div>
+                  )}
+                  {locations.countries.map((loc) => (
                     <button
                       key={loc}
                       onClick={() => {
@@ -312,9 +338,6 @@ function MobileFeedPage() {
                       {loc}
                     </button>
                   ))}
-                  {locations.length === 0 && (
-                    <p className="text-xs text-muted-foreground px-2 py-1.5">No locations available.</p>
-                  )}
                 </div>
               </TabsContent>
             </Tabs>
@@ -339,8 +362,13 @@ function MobileFeedPage() {
             <span className="text-[10px] tracking-[0.3em] uppercase">Loading feed</span>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="h-[100dvh] flex items-center justify-center text-muted-foreground">
-            No stories in this time range.
+          <div className="h-[100dvh] flex flex-col items-center justify-center gap-3 px-8 text-center text-muted-foreground">
+            <p>No stories match these filters.</p>
+            {location !== "all" && (
+              <button onClick={() => setLocation("all")} className="text-sm text-primary">
+                Show all locations
+              </button>
+            )}
           </div>
         ) : (
           <>

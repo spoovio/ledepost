@@ -7,9 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Search, Pin } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { COUNTRY_LOCATIONS, REGION_LOCATIONS, REGION_HINTS } from "@/lib/locations";
 import { cn, formatDate } from "@/lib/utils";
 import TransferNewsroom, { newsroomDomain as websiteDomain } from "@/components/TransferNewsroom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +19,7 @@ import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type Social
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
 const UPDATE_BODY_MAX = 300;
+const MAX_FEATURED = 3;
 
 interface Newsroom {
   id: string;
@@ -27,6 +30,7 @@ interface Newsroom {
   newsletter_url: string | null;
   pending_website: string | null;
   support_url: string | null;
+  location: string | null;
   social_links: unknown;
 }
 
@@ -37,6 +41,7 @@ interface Story {
   source: "auto" | "manual";
   is_hidden: boolean;
   published_at: string;
+  featured_at: string | null;
 }
 
 interface Update {
@@ -46,6 +51,20 @@ interface Update {
   link_url: string | null;
   created_at: string;
   is_hidden: boolean;
+}
+
+// Falls back to the columns that existed before the featured-stories migration.
+async function loadOwnStories(newsroomId: string) {
+  const base = "id, title, url, source, is_hidden, published_at";
+  const query = (columns: string) =>
+    supabase
+      .from("stories")
+      .select(columns)
+      .eq("newsroom_id", newsroomId)
+      .order("published_at", { ascending: false })
+      .limit(200);
+  const first = await query(`${base}, featured_at`);
+  return first.error ? await query(base) : first;
 }
 
 export default function NewsroomAdminPage() {
@@ -58,6 +77,8 @@ export default function NewsroomAdminPage() {
   const [followerCount, setFollowerCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState("stories");
   const bannerVisible = usePrototypeBanner();
+  const queryClient = useQueryClient();
+  const [savingLocation, setSavingLocation] = useState(false);
 
   // Search
   const [storySearch, setStorySearch] = useState("");
@@ -102,7 +123,7 @@ export default function NewsroomAdminPage() {
     }
     const { data: nr } = await supabase
       .from("newsrooms")
-      .select("id, name, slug, website, content_mode, newsletter_url, support_url, social_links, pending_website")
+      .select("id, name, slug, website, content_mode, newsletter_url, support_url, social_links, pending_website, location")
       .eq("id", membership.newsroom_id)
       .maybeSingle();
     setNewsroom(nr as Newsroom | null);
@@ -111,12 +132,7 @@ export default function NewsroomAdminPage() {
       setSupportUrl(nr.support_url ?? "");
       setSocialLinks(parseSocialLinks(nr.social_links));
       const [{ data: st }, { data: up }, { data: fc }] = await Promise.all([
-        supabase
-          .from("stories")
-          .select("id, title, url, source, is_hidden, published_at")
-          .eq("newsroom_id", nr.id)
-          .order("published_at", { ascending: false })
-          .limit(200),
+        loadOwnStories(nr.id),
         supabase
           .from("newsroom_updates")
           .select("id, title, body, link_url, created_at, is_hidden")
@@ -125,13 +141,14 @@ export default function NewsroomAdminPage() {
         supabase.rpc("newsroom_follower_count", { _newsroom_id: nr.id }),
       ]);
       const stRows =
-        (st as Array<{
+        (st as unknown as Array<{
           id: string;
           title: string;
           url: string | null;
           source: "auto" | "manual";
           is_hidden: boolean;
           published_at: string;
+          featured_at?: string | null;
         }>) ?? [];
       setStories(
         stRows.map((row) => ({
@@ -141,6 +158,7 @@ export default function NewsroomAdminPage() {
           source: row.source,
           is_hidden: row.is_hidden,
           published_at: row.published_at,
+          featured_at: row.featured_at ?? null,
         })),
       );
       setUpdates((up as Update[]) ?? []);
@@ -155,9 +173,36 @@ export default function NewsroomAdminPage() {
 
   const filteredStories = useMemo(() => {
     const q = storySearch.trim().toLowerCase();
-    if (!q) return stories;
-    return stories.filter((s) => s.title.toLowerCase().includes(q));
+    const list = q ? stories.filter((s) => s.title.toLowerCase().includes(q)) : stories;
+    // Featured stories first, then newest first.
+    return [...list].sort((a, b) => Number(!!b.featured_at) - Number(!!a.featured_at));
   }, [stories, storySearch]);
+
+  const featuredCount = stories.filter((s) => s.featured_at).length;
+
+  const toggleFeatured = async (s: Story) => {
+    const featured_at = s.featured_at ? null : new Date().toISOString();
+    if (featured_at && featuredCount >= MAX_FEATURED) {
+      toast.error(`You can feature up to ${MAX_FEATURED} stories. Unfeature one first.`);
+      return;
+    }
+    const { error } = await supabase.from("stories").update({ featured_at }).eq("id", s.id);
+    if (error) return toast.error(error.message);
+    setStories((prev) => prev.map((x) => (x.id === s.id ? { ...x, featured_at } : x)));
+    queryClient.invalidateQueries({ queryKey: ["feed-data"] });
+    toast.success(featured_at ? "Story featured on your newsroom page" : "Story no longer featured");
+  };
+
+  const saveLocation = async (location: string) => {
+    if (!newsroom || location === newsroom.location) return;
+    setSavingLocation(true);
+    const { error } = await supabase.from("newsrooms").update({ location }).eq("id", newsroom.id);
+    setSavingLocation(false);
+    if (error) return toast.error(error.message);
+    setNewsroom({ ...newsroom, location });
+    queryClient.invalidateQueries({ queryKey: ["feed-data"] });
+    toast.success(`Location set to ${location}`);
+  };
 
   const filteredUpdates = useMemo(() => {
     const q = updateSearch.trim().toLowerCase();
@@ -247,7 +292,12 @@ export default function NewsroomAdminPage() {
   const toggleHidden = async (s: Story) => {
     const { error } = await supabase.from("stories").update({ is_hidden: !s.is_hidden }).eq("id", s.id);
     if (error) return toast.error(error.message);
-    setStories((prev) => prev.map((x) => (x.id === s.id ? { ...x, is_hidden: !x.is_hidden } : x)));
+    setStories((prev) =>
+      prev.map((x) =>
+        x.id === s.id ? { ...x, is_hidden: !x.is_hidden, featured_at: x.is_hidden ? x.featured_at : null } : x
+      )
+    );
+    queryClient.invalidateQueries({ queryKey: ["feed-data"] });
   };
 
   const deleteStory = async (id: string) => {
@@ -387,6 +437,39 @@ export default function NewsroomAdminPage() {
         </p>
       </section>
 
+      {/* Location */}
+      <section className="mb-6">
+        <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Location</h2>
+        <p className="text-xs text-muted-foreground mb-2">
+          Readers filter the feed by location, so choose where your newsroom reports from. Pick Europe or
+          International if you cover several countries.
+        </p>
+        <Select value={newsroom.location ?? undefined} onValueChange={saveLocation} disabled={savingLocation}>
+          <SelectTrigger className="w-full sm:w-72" aria-label="Newsroom location">
+            <SelectValue placeholder="Choose a location" />
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            <SelectGroup>
+              <SelectLabel>Several countries</SelectLabel>
+              {REGION_LOCATIONS.map((loc) => (
+                <SelectItem key={loc} value={loc}>
+                  {loc} <span className="text-muted-foreground">· {REGION_HINTS[loc]}</span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Country</SelectLabel>
+              {COUNTRY_LOCATIONS.map((loc) => (
+                <SelectItem key={loc} value={loc}>
+                  {loc}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </section>
+
       {/* Profile links */}
       <section className="mb-8">
         <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Profile links</h2>
@@ -483,13 +566,21 @@ export default function NewsroomAdminPage() {
 
           {/* Stories */}
           <section>
-            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-2">
+            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-1">
               Stories ({filteredStories.length}
               {storySearch ? ` / ${stories.length}` : ""})
             </h2>
+            <p className="text-xs text-muted-foreground mb-3">
+              Feature up to {MAX_FEATURED} stories to pin them to the top of your newsroom page, whatever their
+              date. <span className="text-foreground font-medium">{featuredCount}/{MAX_FEATURED} featured.</span>{" "}
+              Stories are removed from Ledepost 3 months after publication, featured or not.
+            </p>
             <div className="space-y-2">
               {filteredStories.map((s) => (
-                <div key={s.id} className="p-3 rounded border border-border space-y-2">
+                <div
+                  key={s.id}
+                  className={cn("p-3 rounded border space-y-2", s.featured_at ? "border-primary/60" : "border-border")}
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-sm font-semibold truncate">{s.title}</div>
@@ -498,12 +589,34 @@ export default function NewsroomAdminPage() {
                         <span>·</span>
                         <span>{formatDate(s.published_at)}</span>
                         {s.is_hidden && <span className="text-orange-600">· hidden</span>}
+                        {s.featured_at && (
+                          <span className="inline-flex items-center gap-0.5 text-primary">
+                            · <Pin className="w-3 h-3" /> featured
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {s.is_hidden && (
                         <Button size="sm" variant="destructive" onClick={() => deleteStory(s.id)}>
                           Delete
+                        </Button>
+                      )}
+                      {!s.is_hidden && (
+                        <Button
+                          size="sm"
+                          variant={s.featured_at ? "default" : "outline"}
+                          onClick={() => toggleFeatured(s)}
+                          disabled={!s.featured_at && featuredCount >= MAX_FEATURED}
+                          title={
+                            !s.featured_at && featuredCount >= MAX_FEATURED
+                              ? `You can feature up to ${MAX_FEATURED} stories`
+                              : undefined
+                          }
+                          className="gap-1"
+                        >
+                          <Pin className="w-3.5 h-3.5" />
+                          {s.featured_at ? "Unfeature" : "Feature"}
                         </Button>
                       )}
                       <Button size="sm" variant="outline" onClick={() => toggleHidden(s)}>

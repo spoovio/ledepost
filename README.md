@@ -39,7 +39,7 @@ src/
   pages/            Route components (lazy-loaded except the feed)
   components/       Shared UI; components/ui is shadcn/ui
   hooks/            Data and state hooks (useAuth, useFeedData, useUserData, useMustReads, …)
-  lib/              Helpers (translation client, social links, profile rules, retention)
+  lib/              Helpers (translation client, social links, profile rules, retention, locations, search, sharing)
   integrations/supabase/
                     Supabase client and generated database types (types.ts)
 public/             Static files copied as-is (icons, manifest, _redirects, sitemap, robots)
@@ -83,8 +83,8 @@ Never put the service-role key or any other secret in `.env` or in client code.
 
 | Table | Contents |
 |---|---|
-| `newsrooms` | Newsroom profile, scraping config (`feed_url`, `sitemap_url`, `article_url_pattern`, `content_mode`), `newsletter_url`, `support_url`, `social_links` (jsonb) |
-| `stories` | Scraped or manually added stories; unique per `slug` and per `(newsroom_id, url)` |
+| `newsrooms` | Newsroom profile, scraping config (`feed_url`, `sitemap_url`, `article_url_pattern`, `content_mode`), `location` (a country, `Europe` or `International`), `newsletter_url`, `support_url`, `social_links` (jsonb) |
+| `stories` | Scraped or manually added stories; unique per `slug` and per `(newsroom_id, url)`. `featured_at` is set when the owner pins the story to the top of the newsroom page |
 | `newsroom_members`, `newsroom_claims`, `newsroom_submissions` | Newsroom ownership and the claim/submission workflow |
 | `newsroom_updates` | Short posts from newsroom owners to their followers |
 | `profiles` | Private account data (name, email, account type) |
@@ -97,7 +97,9 @@ Never put the service-role key or any other secret in `.env` or in client code.
 Conventions:
 
 - Every table has RLS enabled. New tables in this project do **not** get API grants automatically, so each migration that creates a table must `GRANT` the needed privileges to `anon`/`authenticated` (see `20261009210000_grant_public_profiles_must_reads.sql`).
-- Newsroom owners can only change `content_mode`, `newsletter_url`, `support_url` and `social_links`. The trigger `guard_newsroom_owner_update` blocks owner changes to any other column. Admins, the SQL editor and service-role functions are not affected.
+- Newsroom owners can only change `content_mode`, `location`, `newsletter_url`, `support_url` and `social_links`. The trigger `guard_newsroom_owner_update` blocks owner changes to any other column, and only accepts a `location` from `public.newsroom_location_options()`. Admins, the SQL editor and service-role functions are not affected.
+- **Locations.** The allowed newsroom locations are European countries plus `Europe` (cross-border European newsrooms) and `International`. The list lives in two places that must match: `src/lib/locations.ts` and `public.newsroom_location_options()`. The feed's location filter always offers Europe and International, then the countries that at least one newsroom uses.
+- **Featured stories.** Owners can feature up to 3 of their stories (`stories.featured_at`); they're shown first on the newsroom page regardless of date. The trigger `limit_featured_stories` enforces the limit and unfeatures a story when it's hidden. Featured stories are still deleted by the 3-month retention job.
 - **Website moves.** An owner starts a move with `request_newsroom_move(newsroom_id, url)`, which stores `newsrooms.pending_website`. The Profile page then lets them change their login email to the new domain. When Supabase applies the confirmed email change, the trigger `apply_newsroom_move_on_email_change` on `auth.users` swaps `website` to the pending one. It also logs the move in `newsroom_domain_changes` and sends admins a `domain_change` notification. Admins review moves on the admin page and update `feed_url`/`sitemap_url` if needed. `cancel_newsroom_move` clears a pending move.
 - In RLS policies, write `(select auth.uid())` rather than `auth.uid()`, so it's evaluated once per query (Supabase performance advisor).
 - URL columns that end up in `href`s are constrained to `https://` in the database.
