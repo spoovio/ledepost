@@ -1,5 +1,6 @@
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import { useFeedData, Story } from "@/hooks/useFeedData";
+import { useFeedData, Story, cleanTitle, cleanText } from "@/hooks/useFeedData";
+import { useSuggestions, type Suggestion } from "@/hooks/useSuggestions";
 import { useUserData } from "@/hooks/useUserData";
 import { useMustReads } from "@/hooks/useMustReads";
 import { ArrowLeft, ExternalLink, Mail, HeartHandshake, Bookmark, Star, Share2, Search, X, Pin, MapPin } from "lucide-react";
@@ -10,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import SummaryDialog from "@/components/SummaryDialog";
 import TranslatedText from "@/components/TranslatedText";
-import { formatDate, cn, safeUrl } from "@/lib/utils";
+import { formatDate, cn, safeUrl, addUtm } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 import { resizedImageUrl } from "@/lib/images";
 import { shareStoryLink } from "@/lib/share";
@@ -26,6 +27,10 @@ interface UpdateRow {
 
 const byNewest = (a: Story, b: Story) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
 
+type Tab = "stories" | "updates" | "suggestions";
+const TABS: Tab[] = ["stories", "updates", "suggestions"];
+const TAB_NOUN: Record<Tab, string> = { stories: "stories", updates: "updates", suggestions: "suggestions" };
+
 export default function NewsroomPage() {
   const { id } = useParams<{ id: string }>();
   const { newsrooms, stories } = useFeedData();
@@ -34,13 +39,16 @@ export default function NewsroomPage() {
   const [openStory, setOpenStory] = useState<Story | null>(null);
   const bannerVisible = usePrototypeBanner();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState<"stories" | "updates">(
-    searchParams.get("tab") === "updates" ? "updates" : "stories"
-  );
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = searchParams.get("tab") as Tab | null;
+    return t && TABS.includes(t) ? t : "stories";
+  });
   const [query, setQuery] = useState("");
   const newParam = searchParams.get("new");
   const newCount = newParam ? Math.max(0, parseInt(newParam, 10) || 0) : 0;
   const [updates, setUpdates] = useState<UpdateRow[]>([]);
+  const [newsroomUuid, setNewsroomUuid] = useState<string | null>(null);
+  const { items: suggestions } = useSuggestions(newsroomUuid);
   const [links, setLinks] = useState<{ newsletter: string | null; support: string | null; social: SocialLinks }>({
     newsletter: null,
     support: null,
@@ -53,7 +61,7 @@ export default function NewsroomPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const switchTab = (next: "stories" | "updates") => {
+  const switchTab = (next: Tab) => {
     setTab(next);
     setQuery("");
     clearNewFilter();
@@ -69,6 +77,7 @@ export default function NewsroomPage() {
       .maybeSingle()
       .then(({ data }) => {
         if (!data) return;
+        setNewsroomUuid(data.id);
         setLinks({
           newsletter: data.newsletter_url && isHttpsUrl(data.newsletter_url) ? data.newsletter_url : null,
           support: data.support_url && isHttpsUrl(data.support_url) ? data.support_url : null,
@@ -114,6 +123,16 @@ export default function NewsroomPage() {
     return newCount > 0 ? updates.slice(0, newCount) : updates;
   }, [updates, searching, query, newCount]);
 
+  const suggestionList = useMemo(
+    () =>
+      searching
+        ? suggestions.filter((x) => matchesSearch(query, x.title, x.summary, x.sourceName))
+        : suggestions,
+    [suggestions, searching, query]
+  );
+
+  const storiesBySlug = useMemo(() => new Map(stories.map((s) => [s.id, s])), [stories]);
+
   if (!newsroom) {
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
@@ -123,6 +142,8 @@ export default function NewsroomPage() {
   }
 
   const isFollowing = userData.isFollowing(newsroom.id);
+  const resultCount =
+    tab === "stories" ? storyList.length : tab === "updates" ? updateList.length : suggestionList.length;
   const showFeatured = tab === "stories" && !searching && newCount === 0 && featuredStories.length > 0;
 
   return (
@@ -205,6 +226,16 @@ export default function NewsroomPage() {
         >
           Updates ({updates.length})
         </button>
+        {(suggestions.length > 0 || tab === "suggestions") && (
+          <button
+            onClick={() => switchTab("suggestions")}
+            className={`pb-2 px-1 text-xs uppercase tracking-wider ${
+              tab === "suggestions" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"
+            }`}
+          >
+            Suggestions ({suggestions.length})
+          </button>
+        )}
       </div>
 
       {/* Search within this newsroom only */}
@@ -215,8 +246,8 @@ export default function NewsroomPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tab === "stories" ? `Search ${newsroom.name} stories` : `Search ${newsroom.name} updates`}
-            aria-label={tab === "stories" ? `Search ${newsroom.name} stories` : `Search ${newsroom.name} updates`}
+            placeholder={`Search ${newsroom.name} ${TAB_NOUN[tab]}`}
+            aria-label={`Search ${newsroom.name} ${TAB_NOUN[tab]}`}
             className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
           />
           {searching && (
@@ -231,8 +262,7 @@ export default function NewsroomPage() {
         </div>
         {searching && (
           <p className="text-xs text-muted-foreground mt-2" aria-live="polite">
-            {tab === "stories" ? storyList.length : updateList.length}{" "}
-            {(tab === "stories" ? storyList.length : updateList.length) === 1 ? "result" : "results"} in {newsroom.name}
+            {resultCount} {resultCount === 1 ? "result" : "results"} in {newsroom.name}
           </p>
         )}
       </div>
@@ -277,6 +307,37 @@ export default function NewsroomPage() {
             </button>
           )}
         </div>
+      ) : tab === "suggestions" ? (
+        <div className="px-4 mt-4">
+          {!searching && suggestions.length > 0 && (
+            <p className="text-xs text-muted-foreground mb-3">
+              Stories by other newsrooms that {newsroom.name} recommends.
+            </p>
+          )}
+          <div className="space-y-3">
+            {suggestionList.map((x) => {
+              const onLedepost = x.storySlug ? storiesBySlug.get(x.storySlug) : undefined;
+              const source = { name: x.sourceName, slug: x.sourceSlug };
+              return onLedepost ? (
+                <StoryRow
+                  key={x.id}
+                  story={onLedepost}
+                  featured={false}
+                  badge={false}
+                  source={source}
+                  onOpen={() => setOpenStory(onLedepost)}
+                />
+              ) : (
+                <SuggestionRow key={x.id} item={x} source={source} />
+              );
+            })}
+          </div>
+          {suggestionList.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {searching ? "No suggestions match your search." : "No suggestions yet."}
+            </p>
+          )}
+        </div>
       ) : (
         <div className="px-4 mt-4 space-y-3">
           {updateList.map((u) => (
@@ -314,16 +375,33 @@ export default function NewsroomPage() {
   );
 }
 
+type Source = { name: string; slug: string | null };
+
+/** "From <newsroom>", linking to its Ledepost page when it has one. */
+function SourceLabel({ source }: { source: Source }) {
+  const cls = "block font-mono text-[9px] tracking-[0.2em] uppercase text-muted-foreground mb-1 truncate";
+  return source.slug ? (
+    <Link to={`/newsroom/${source.slug}`} className={cn(cls, "hover:text-primary")}>
+      From {source.name}
+    </Link>
+  ) : (
+    <span className={cls}>From {source.name}</span>
+  );
+}
+
 function StoryRow({
   story,
   featured,
   badge,
+  source,
   onOpen,
 }: {
   story: Story;
   featured: boolean;
   /** Show the "Featured" label on the card (not needed inside the Featured section). */
   badge: boolean;
+  /** For suggestions: the newsroom that published the story. */
+  source?: Source;
   onOpen: () => void;
 }) {
   const userData = useUserData();
@@ -340,6 +418,7 @@ function StoryRow({
     >
       <StoryThumb src={story.featuredImage} onClick={onOpen} />
       <div className="min-w-0 flex-1 flex flex-col">
+        {source && <SourceLabel source={source} />}
         {featured && badge && (
           <span className="inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.2em] uppercase text-primary mb-1">
             <Pin className="w-2.5 h-2.5" /> Featured
@@ -386,6 +465,52 @@ function StoryRow({
             <button onClick={onOpen} className="hidden sm:inline text-xs text-primary whitespace-nowrap">
               Read more
             </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** A suggested story that isn't (or no longer is) on Ledepost: opens on the publisher's site. */
+function SuggestionRow({ item, source }: { item: Suggestion; source: Source }) {
+  const href = addUtm(item.url, "ledepost") || undefined;
+  const title = cleanTitle(item.title);
+  const open = () => href && window.open(href, "_blank", "noopener,noreferrer");
+  return (
+    <article className="flex gap-3 p-3 rounded-lg bg-card border border-border">
+      <StoryThumb src={item.imageUrl ?? ""} onClick={open} />
+      <div className="min-w-0 flex-1 flex flex-col">
+        <SourceLabel source={source} />
+        <h3 className="font-heading font-semibold text-sm leading-snug mb-1">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
+            <TranslatedText text={title} />
+          </a>
+        </h3>
+        {item.summary && (
+          <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+            <TranslatedText text={cleanText(item.summary)} />
+          </p>
+        )}
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{item.publishedAt ? formatDate(item.publishedAt) : ""}</span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => shareStoryLink(title, item.url)}
+              aria-label="Share"
+              title="Share"
+              className="p-0.5 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Share2 className="w-4 h-4" />
+            </button>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1 text-xs text-primary whitespace-nowrap"
+            >
+              Read <ExternalLink className="w-3 h-3" />
+            </a>
           </div>
         </div>
       </div>

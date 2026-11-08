@@ -6,7 +6,6 @@ export interface Newsroom {
   name: string;
   logo: string;
   location: string;
-  description: string;
   website: string;
   isPaywalled: boolean;
 }
@@ -61,7 +60,7 @@ async function fetchAll(): Promise<{ newsrooms: Newsroom[]; stories: Story[] }> 
   const loadStories = (columns: string) =>
     supabase.from("stories").select(columns).eq("is_hidden", false).order("published_at", { ascending: false });
   const [nrRes, firstStRes] = await Promise.all([
-    supabase.from("newsrooms").select("id, slug, name, logo_url, location, description, website, is_paywalled"),
+    supabase.from("newsrooms").select("id, slug, name, logo_url, location, website, is_paywalled"),
     loadStories(`${storyColumns}, featured_at`),
   ]);
   // Before the featured-stories migration has run, featured_at doesn't exist
@@ -86,7 +85,6 @@ async function fetchAll(): Promise<{ newsrooms: Newsroom[]; stories: Story[] }> 
     name: n.name,
     logo: n.logo_url ?? FALLBACK_IMG,
     location: n.location ?? "",
-    description: n.description ?? "",
     website: n.website ?? "",
     isPaywalled: !!n.is_paywalled,
   }));

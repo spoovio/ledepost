@@ -244,6 +244,76 @@ export type Database = {
         }
         Relationships: []
       }
+      newsroom_suggestions: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          id: string
+          image_url: string | null
+          newsroom_id: string
+          position: number
+          published_at: string | null
+          source_name: string
+          source_newsroom_id: string | null
+          story_slug: string | null
+          summary: string
+          title: string
+          url: string
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          newsroom_id: string
+          position?: number
+          published_at?: string | null
+          source_name: string
+          source_newsroom_id?: string | null
+          story_slug?: string | null
+          summary?: string
+          title: string
+          url: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          newsroom_id?: string
+          position?: number
+          published_at?: string | null
+          source_name?: string
+          source_newsroom_id?: string | null
+          story_slug?: string | null
+          summary?: string
+          title?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsroom_suggestions_newsroom_id_fkey"
+            columns: ["newsroom_id"]
+            isOneToOne: false
+            referencedRelation: "newsrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "newsroom_suggestions_source_newsroom_id_fkey"
+            columns: ["source_newsroom_id"]
+            isOneToOne: false
+            referencedRelation: "newsrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "newsroom_suggestions_story_slug_fkey"
+            columns: ["story_slug"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
       newsroom_updates: {
         Row: {
           author_id: string | null
@@ -293,7 +363,6 @@ export type Database = {
           article_url_pattern: string | null
           content_mode: Database["public"]["Enums"]["content_mode"]
           created_at: string
-          description: string | null
           feed_url: string | null
           id: string
           is_paywalled: boolean
@@ -315,7 +384,6 @@ export type Database = {
           article_url_pattern?: string | null
           content_mode?: Database["public"]["Enums"]["content_mode"]
           created_at?: string
-          description?: string | null
           feed_url?: string | null
           id?: string
           is_paywalled?: boolean
@@ -337,7 +405,6 @@ export type Database = {
           article_url_pattern?: string | null
           content_mode?: Database["public"]["Enums"]["content_mode"]
           created_at?: string
-          description?: string | null
           feed_url?: string | null
           id?: string
           is_paywalled?: boolean

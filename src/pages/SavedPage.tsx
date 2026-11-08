@@ -310,11 +310,6 @@ export default function SavedPage() {
                         <h3 className="font-mono font-bold text-[16px] leading-snug text-foreground mb-2 group-hover:text-primary transition-colors">
                           {n.name}
                         </h3>
-                        {n.description && (
-                          <p className="text-[13px] text-foreground/70 leading-relaxed line-clamp-2 mb-2">
-                            {n.description}
-                          </p>
-                        )}
                         <span className="inline-flex items-center gap-1 text-[10px] tracking-[0.2em] uppercase text-primary">
                           View newsroom →
                         </span>

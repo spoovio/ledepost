@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { ArrowLeft, Search, Pin } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, ExternalLink, Search, Pin, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { COUNTRY_LOCATIONS, REGION_LOCATIONS, REGION_HINTS } from "@/lib/locations";
 import { cn, formatDate, safeUrl } from "@/lib/utils";
@@ -17,6 +17,9 @@ import TransferNewsroom, { newsroomDomain as websiteDomain } from "@/components/
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
+import { MAX_SUGGESTIONS, useSuggestions, type Suggestion } from "@/hooks/useSuggestions";
+import { cleanTitle } from "@/hooks/useFeedData";
+import { resizedImageUrl } from "@/lib/images";
 
 const UPDATE_BODY_MAX = 300;
 const MAX_FEATURED = 3;
@@ -87,6 +90,13 @@ export default function NewsroomAdminPage() {
   // Add story form
   const [storyUrl, setStoryUrl] = useState("");
   const [addingStory, setAddingStory] = useState(false);
+
+  // Suggestions (stories by other newsrooms)
+  const { items: suggestions, setItems: setSuggestions, reload: reloadSuggestions } = useSuggestions(
+    newsroom?.id ?? null
+  );
+  const [suggestionUrl, setSuggestionUrl] = useState("");
+  const [addingSuggestion, setAddingSuggestion] = useState(false);
 
   // Update form
   const [editingUpdate, setEditingUpdate] = useState<Update | null>(null);
@@ -286,6 +296,57 @@ export default function NewsroomAdminPage() {
       toast.error(err instanceof Error ? err.message : "Failed to add story");
     } finally {
       setAddingStory(false);
+    }
+  };
+
+  const addSuggestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsroom) return;
+    setAddingSuggestion(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("add-newsroom-suggestion", {
+        body: { newsroom_id: newsroom.id, url: suggestionUrl.trim() },
+      });
+      // The function answers with { error } and a 4xx status for problems the owner can fix.
+      const message =
+        (data as { error?: string } | null)?.error ??
+        (error ? await (error as { context?: Response }).context?.json?.().then((b) => b?.error).catch(() => null) : null);
+      if (message || error) throw new Error(message || "Could not add the suggestion");
+      toast.success(`Suggestion added: ${(data as { source?: string }).source ?? "story"}`);
+      setSuggestionUrl("");
+      reloadSuggestions();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Could not add the suggestion");
+    } finally {
+      setAddingSuggestion(false);
+    }
+  };
+
+  const removeSuggestion = async (x: Suggestion) => {
+    const { error } = await supabase.from("newsroom_suggestions").delete().eq("id", x.id);
+    if (error) return toast.error(error.message);
+    setSuggestions((prev) => prev.filter((y) => y.id !== x.id));
+    toast.success("Suggestion removed");
+  };
+
+  const moveSuggestion = async (index: number, dir: -1 | 1) => {
+    const a = suggestions[index];
+    const b = suggestions[index + dir];
+    if (!a || !b) return;
+    // Swap places; if both had the same position, spread them out.
+    const posA = b.position === a.position ? a.position + dir : b.position;
+    const posB = a.position;
+    const reordered = [...suggestions];
+    reordered[index] = { ...b, position: posB };
+    reordered[index + dir] = { ...a, position: posA };
+    setSuggestions(reordered);
+    const [r1, r2] = await Promise.all([
+      supabase.from("newsroom_suggestions").update({ position: posA }).eq("id", a.id),
+      supabase.from("newsroom_suggestions").update({ position: posB }).eq("id", b.id),
+    ]);
+    if (r1.error || r2.error) {
+      toast.error((r1.error ?? r2.error)!.message);
+      reloadSuggestions();
     }
   };
 
@@ -527,9 +588,10 @@ export default function NewsroomAdminPage() {
       </section>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="w-full grid grid-cols-2 mb-6">
+        <TabsList className="w-full grid grid-cols-3 mb-6">
           <TabsTrigger value="stories">Stories ({stories.length})</TabsTrigger>
           <TabsTrigger value="updates">Updates ({updates.length})</TabsTrigger>
+          <TabsTrigger value="suggestions">Suggestions ({suggestions.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="stories" className="space-y-6">
@@ -732,6 +794,109 @@ export default function NewsroomAdminPage() {
             </div>
           </section>
         </TabsContent>
+
+        <TabsContent value="suggestions" className="space-y-6">
+          <section>
+            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-1">
+              Suggest a story by another newsroom
+            </h2>
+            <p className="text-xs text-muted-foreground mb-3">
+              Recommend up to {MAX_SUGGESTIONS} stories by other newsrooms, on Ledepost or not. They appear in a
+              Suggestions tab on your newsroom page, with credit to the newsroom that published them, until you remove
+              them. <span className="text-foreground font-medium">{suggestions.length}/{MAX_SUGGESTIONS} used.</span>
+            </p>
+            <form onSubmit={addSuggestion} className="space-y-2">
+              <Input
+                type="url"
+                inputMode="url"
+                placeholder="https://… (link to the story)"
+                aria-label="Link to the story you want to suggest"
+                value={suggestionUrl}
+                onChange={(e) => setSuggestionUrl(e.target.value)}
+                disabled={suggestions.length >= MAX_SUGGESTIONS}
+                required
+              />
+              <Button
+                type="submit"
+                disabled={addingSuggestion || suggestions.length >= MAX_SUGGESTIONS}
+                className="w-full"
+              >
+                {addingSuggestion
+                  ? "Adding…"
+                  : suggestions.length >= MAX_SUGGESTIONS
+                    ? `Limit reached: remove one to add another`
+                    : "Add suggestion"}
+              </Button>
+            </form>
+          </section>
+
+          <section>
+            <h2 className="font-heading font-semibold text-sm uppercase tracking-wider text-muted-foreground mb-2">
+              Your suggestions ({suggestions.length})
+            </h2>
+            {suggestions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No suggestions yet. Paste a link above to recognise another newsroom's work.
+              </p>
+            ) : (
+              <ol className="space-y-2">
+                {suggestions.map((x, i) => (
+                  <li key={x.id} className="p-3 rounded border border-border flex items-start gap-3">
+                    <span className="font-heading text-sm font-semibold text-primary/80 w-4 shrink-0 tabular-nums">
+                      {i + 1}
+                    </span>
+                    <SuggestionThumb src={x.imageUrl} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10px] tracking-[0.2em] uppercase text-muted-foreground truncate">
+                        {x.sourceName}
+                      </div>
+                      <a
+                        href={safeUrl(x.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm font-semibold leading-snug hover:text-primary"
+                      >
+                        {cleanTitle(x.title)}
+                        <ExternalLink className="inline w-3 h-3 ml-1 -mt-0.5 opacity-60" />
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => moveSuggestion(i, -1)}
+                        disabled={i === 0}
+                        aria-label="Move up"
+                      >
+                        <ArrowUp className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => moveSuggestion(i, 1)}
+                        disabled={i === suggestions.length - 1}
+                        aria-label="Move down"
+                      >
+                        <ArrowDown className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        onClick={() => removeSuggestion(x)}
+                        aria-label={`Remove ${cleanTitle(x.title)}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </TabsContent>
       </Tabs>
       {/* Website */}
       <section className="mt-10 pt-6 border-t border-border">
@@ -806,5 +971,24 @@ export default function NewsroomAdminPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Small story image in the dashboard's suggestions list (hidden if it won't load). */
+function SuggestionThumb({ src }: { src: string | null }) {
+  // 0 = resized copy, 1 = original, 2 = hide
+  const [stage, setStage] = useState(0);
+  useEffect(() => setStage(0), [src]);
+  if (!src || !/^https?:\/\//i.test(src) || stage === 2) return null;
+  return (
+    <img
+      src={stage === 0 ? resizedImageUrl(src, 160) : src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setStage((n) => n + 1)}
+      className="w-16 h-12 shrink-0 object-cover bg-secondary rounded"
+    />
   );
 }
