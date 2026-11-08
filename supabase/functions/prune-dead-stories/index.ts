@@ -1,5 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 
 const UA = "Mozilla/5.0 (compatible; LedepostBot/1.0; +https://ledepost.com)";
 
@@ -33,14 +34,14 @@ Deno.serve(async (req: Request) => {
       try {
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), 10_000);
-        const res = await fetch(s.url!, {
+        // Only public web addresses are checked; anything else counts as unreachable.
+        const res = await safeFetch(s.url!, {
           method: "HEAD",
-          redirect: "follow",
           headers: { "User-Agent": UA },
           signal: controller.signal,
         });
         clearTimeout(t);
-        status = res.status;
+        status = res?.status ?? 0;
       } catch {
         status = 0;
       }

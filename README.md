@@ -93,6 +93,7 @@ Never put the service-role key or any other secret in `.env` or in client code.
 | `user_follows`, `user_bookmarks` | Follows and saved stories |
 | `notifications`, `feedback`, `user_roles` | In-app notifications, reader feedback, admin roles |
 | `translations` | Shared translation cache: one row per (SHA-256 of original text, target language). Service role only |
+| `translate_usage` | Daily character counters for `translate`, per visitor (SHA-256 of the IP, never the IP) and overall. Kept 2 days. Service role only |
 
 Conventions:
 
@@ -103,7 +104,9 @@ Conventions:
 - **Featured stories.** Owners can feature up to 3 of their stories (`stories.featured_at`); they're shown first on the newsroom page regardless of date. The trigger `limit_featured_stories` enforces the limit and unfeatures a story when it's hidden. Featured stories are still deleted by the 3-month retention job.
 - **Website moves.** An owner starts a move with `request_newsroom_move(newsroom_id, url)`, which stores `newsrooms.pending_website`. The Profile page then lets them change their login email to the new domain. When Supabase applies the confirmed email change, the trigger `apply_newsroom_move_on_email_change` on `auth.users` swaps `website` to the pending one. It also logs the move in `newsroom_domain_changes` and sends admins a `domain_change` notification. Admins review moves on the admin page and update `feed_url`/`sitemap_url` if needed. `cancel_newsroom_move` clears a pending move.
 - In RLS policies, write `(select auth.uid())` rather than `auth.uid()`, so it's evaluated once per query (Supabase performance advisor).
-- URL columns that end up in `href`s are constrained to `https://` in the database.
+- **Links.** URL columns that end up in `href`s are checked in the database: newsroom links must be `https://`; `stories.url`, `newsroom_updates.link_url` and `newsroom_submissions.website` must be http(s) web addresses (triggers `enforce_safe_story_links`, `enforce_safe_update_link`, `enforce_safe_submission_website`, using `public.is_web_url()`); a non-web `stories.featured_image` is dropped. In the app, any link from the database goes through `safeUrl()` or `addUtm()` in `src/lib/utils.ts`, which return nothing for `javascript:`, `data:` and other non-web links.
+- Edge functions that fetch an owner-supplied address (`add-curated-story`, `prune-dead-stories`) use `_shared/safe-fetch.ts`, which refuses non-web, private and internal addresses and checks every redirect.
+- `auto_grant_admin` makes `admin@spoovio.com` an admin when its profile is created, only if that email is confirmed.
 - `must_reads` rows are filled from `stories` by a trigger (readers only send `story_slug`), so lists can't contain forged titles or links, and only `note` and `position` are updatable.
 - Newsroom ownership can be handed over with `public.transfer_newsroom_ownership(newsroom_id, email)` (SECURITY DEFINER, callable by signed-in users). Only the current owner can call it. The recipient must have a confirmed account whose email domain matches the newsroom's website, and must not already own a newsroom. Each user owns at most one newsroom. The function also adds an `ownership` notification for the new owner. The website calls it through the `transfer-newsroom` edge function, which then emails the new owner. A transfer only changes who manages the newsroom: its stories, updates, links and scraping are untouched.
 - Deleting an account relies on `ON DELETE CASCADE` from `auth.users` for personal data. Any new table holding user data should reference `auth.users(id)` with `ON DELETE CASCADE` (or be cleaned up in `delete-account`).
@@ -113,28 +116,28 @@ Conventions:
 
 | Job | Schedule (UTC) | Action |
 |---|---|---|
-| `scrape-newsrooms-every-6h` | `0 */6 * * *` | Calls `scrape-newsrooms` to fetch new stories |
-| `prune-dead-stories-hourly` | `0 * * * *` | Calls `prune-dead-stories` to re-check story links |
+| `scrape-newsrooms-every-6h` | `0 */6 * * *` | `public.call_cron_function('scrape-newsrooms', 300000)` fetches new stories |
+| `prune-dead-stories-hourly` | `0 * * * *` | `public.call_cron_function('prune-dead-stories')` re-checks story links |
 | `delete-old-stories-daily` | `0 3 * * *` | `public.delete_old_stories()` deletes stories published more than 3 months ago |
 | `delete-old-translations-daily` | `15 3 * * *` | `public.delete_old_translations()` deletes cached translations older than 3 months |
 
 The 3-month retention is mirrored in the UI by `src/lib/retention.ts`; keep the two in sync.
+
+`public.call_cron_function(name, timeout_ms)` calls an edge function with the header `x-cron-auth`, read from the Vault secret `cron_auth_token`. That value must equal the edge function secret `CRON_AUTH_TOKEN`. To change the password, update both: `select vault.update_secret((select id from vault.secrets where name = 'cron_auth_token'), '<new value>');` and the edge function secret. Never write the password into a job or a migration.
 
 ## Edge Functions
 
 | Function | JWT | Purpose |
 |---|---|---|
 | `scrape-newsrooms` | off (cron) | Fetches RSS feeds or sitemaps, upserts into `stories`. First scrape of a newsroom goes back 90 days. |
-| `prune-dead-stories` | default | Checks story URLs and removes stories whose links have been dead for over 48 h |
-| `add-curated-story` | default | Lets a newsroom owner add a story by URL |
-| `confirm-newsroom-claim` | default | Approves a claim when the user's email domain matches the newsroom's website |
+| `prune-dead-stories` | off (cron) | Checks story URLs and hides stories whose links have been dead for over 48 h |
+| `add-curated-story` | off (checks the user) | Lets a newsroom owner add a story by URL (public http(s) pages only) |
+| `confirm-newsroom-claim` | off (checks the user) | Approves a claim when the user's confirmed email domain matches the newsroom's website |
 | `transfer-newsroom` | default | Calls `transfer_newsroom_ownership` with the caller's credentials, then emails the new owner via Brevo |
 | `delete-account` | default | Deletes the caller's account: clears non-cascading references (`newsroom_claims.reviewed_by`, `notifications`, feedback email, waitlist) and then calls `auth.admin.deleteUser`. Owned newsrooms become unclaimed. |
-| `translate` | off | Translates up to 10 texts per call: shared cache in `public.translations` first, then DeepL (`DEEPL_API_KEY`), then LibreTranslate public instances (`LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` optional). The client in `src/lib/translate.ts` groups calls made within 25 ms into one request |
+| `translate` | off | Translates up to 10 texts per call: shared cache in `public.translations` first, then DeepL (`DEEPL_API_KEY`), then LibreTranslate public instances (`LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` optional). The client in `src/lib/translate.ts` groups calls made within 25 ms into one request. Daily limits on new (uncached) text, counted in `translate_usage`: `TRANSLATE_VISITOR_DAILY_CHARS` (60,000 per visitor, then HTTP 429), `DEEPL_VISITOR_DAILY_CHARS` (20,000) and `DEEPL_DAILY_CHARS` (150,000 overall); over a DeepL limit, LibreTranslate is used |
 | `auth-email-hook` | off (signed webhook) | Supabase Auth "Send Email" hook; renders templates and sends via Brevo |
-| `send-transactional-email` | on | App emails via Brevo, with `List-Unsubscribe` headers and logging to `email_send_log` |
-| `handle-email-unsubscribe` | off | One-click unsubscribe endpoint |
-| `cleanup-old-stories` | n/a | Legacy; superseded by `delete_old_stories()` and no longer scheduled |
+| `send-transactional-email` | on | Feedback notification to admin@spoovio.com via Brevo. Built from the saved `feedback` row (body `{ feedbackId }`), sent once per row (`feedback.notified_at`), within 10 minutes of the row being saved, at most 20 per hour. The site doesn't call it at the moment |
 
 Edge Function secrets (Supabase → Edge Functions → Secrets):
 
@@ -144,7 +147,7 @@ Edge Function secrets (Supabase → Edge Functions → Secrets):
 | `DEEPL_API_KEY` | `translate` (keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`; without it, LibreTranslate is used) |
 | `SEND_EMAIL_HOOK_SECRET` | `auth-email-hook` (Standard Webhooks, `v1,whsec_…`) |
 | `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Optional sender overrides (default `noreply@ledepost.com`, `Ledepost`) |
-| `CRON_AUTH_TOKEN` | Legacy `cleanup-old-stories` |
+| `CRON_AUTH_TOKEN` | `scrape-newsrooms`, `prune-dead-stories` (must match the Vault secret `cron_auth_token`) |
 
 Every email starts with the Ledepost wordmark, loaded from `https://ledepost.com/email/ledepost-logo.png` (`public/email/`, rendered from `src/assets/ledepost-logo.svg`, the same file the site uses). The shared header is `_shared/email-templates/logo.tsx`: `EmailLogo` for React Email templates, `emailLogoHtml()` for plain-HTML emails. Keep that file URL stable, because emails already sent still point to it.
 
@@ -154,7 +157,7 @@ Emails are sent from `noreply@ledepost.com`, which must stay an authenticated do
 
 **Site** (`.forgejo/workflows/deploy.yml`): runs on every push to `main`. Executes `npm ci && npm run build` and publishes `dist/` with `git-pages/action` to `ledepost.com` and `test.ledepost.com`. It also publishes a one-file site to `www.ledepost.com` that 301-redirects to the apex. `public/_redirects` (`/* /index.html 200`) provides the SPA fallback for deep links.
 
-**Edge Functions** (`.forgejo/workflows/deploy-functions.yml`): manual (`workflow_dispatch`). Takes a space-separated list of function names and runs `supabase functions deploy <fn> --project-ref … --use-api` for each. Requires the repository secret `SUPABASE_ACCESS_TOKEN`.
+**Edge Functions** (`.forgejo/workflows/deploy-functions.yml`): manual (`workflow_dispatch`). Takes a space-separated list of function names and runs `supabase functions deploy <fn> --project-ref … --use-api` for each. Requires the repository secret `SUPABASE_ACCESS_TOKEN`. The JWT setting of each function comes from `supabase/config.toml`; any function not listed there is deployed with JWT verification on, so keep the list complete.
 
 **Database**: migrations are not applied by CI. Apply new files in `supabase/migrations` with the Supabase CLI (`supabase db push`) or by running them in the SQL editor, in filename order.
 

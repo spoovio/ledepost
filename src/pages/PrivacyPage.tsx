@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
-const UPDATED = "28 October 2026";
+const UPDATED = "8 November 2026";
 const CONTACT = "ledepost@spoovio.com";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -109,7 +109,10 @@ export default function PrivacyPage() {
           based in Germany (EU). If DeepL is unavailable, we use a public LibreTranslate server, an open-source
           translation service, instead. We send only the story text, nothing about you, and the request goes through
           our own server, so the translation service doesn't see your IP address. Translations are stored on our
-          server and reused for other readers, then deleted after 3 months.
+          server and reused for other readers, then deleted after 3 months. To stop the translation service being
+          misused, we count how much new text each visitor translates per day. For this we keep a scrambled code made
+          from your IP address (a one-way hash, not the address itself) together with a character count, and delete
+          it after 2 days.
         </p>
       </Section>
 

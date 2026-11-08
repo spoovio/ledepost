@@ -5,7 +5,7 @@ import { useUpdatesData } from "@/hooks/useUpdatesData";
 import { Link } from "react-router-dom";
 import SummaryDialog from "@/components/SummaryDialog";
 import TranslatedText from "@/components/TranslatedText";
-import { formatDate, cn } from "@/lib/utils";
+import { formatDate, cn, safeUrl } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
 export default function SearchPage() {
@@ -185,7 +185,7 @@ export default function SearchPage() {
                 return (
                   <li key={u.id} className="border-t border-border/60 pt-4 group">
                     {u.linkUrl ? (
-                      <a href={u.linkUrl} target="_blank" rel="noreferrer" className="block">
+                      <a href={safeUrl(u.linkUrl)} target="_blank" rel="noreferrer" className="block">
                         {content}
                       </a>
                     ) : (

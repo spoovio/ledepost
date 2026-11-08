@@ -15,6 +15,10 @@ Deno.serve(async (req: Request) => {
     });
     const { data: { user }, error: userErr } = await userClient.auth.getUser();
     if (userErr || !user) return json({ error: "Unauthorized" }, 401);
+    // The email domain proves the claim, so the email must be confirmed.
+    if (!user.email_confirmed_at) {
+      return json({ error: "Please confirm your email address first" }, 403);
+    }
 
     const body = await req.json().catch(() => ({}));
     const newsroomId = body?.newsroom_id as string | undefined;

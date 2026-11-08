@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Search, Pin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { COUNTRY_LOCATIONS, REGION_LOCATIONS, REGION_HINTS } from "@/lib/locations";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, safeUrl } from "@/lib/utils";
 import TransferNewsroom, { newsroomDomain as websiteDomain } from "@/components/TransferNewsroom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SOCIAL_PLATFORMS, SocialIcon, isHttpsUrl, parseSocialLinks, type SocialLinks } from "@/lib/socialLinks";
@@ -711,7 +711,7 @@ export default function NewsroomAdminPage() {
                   </div>
                   <p className="text-sm mt-1">{u.body}</p>
                   {u.link_url && (
-                    <a href={u.link_url} target="_blank" rel="noreferrer" className="text-xs text-primary">
+                    <a href={safeUrl(u.link_url)} target="_blank" rel="noreferrer" className="text-xs text-primary">
                       {u.link_url}
                     </a>
                   )}
@@ -738,7 +738,7 @@ export default function NewsroomAdminPage() {
         <h2 className="font-heading font-semibold text-sm tracking-wider text-muted-foreground mb-1">Website</h2>
         <p className="text-sm mb-3">
           {newsroom.website ? (
-            <a href={newsroom.website} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+            <a href={safeUrl(newsroom.website)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
               {newsroom.website}
             </a>
           ) : (

@@ -5,355 +5,113 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
 import { sendWithBrevo } from '../_shared/brevo.ts'
 
-// Sends app emails (e.g. the feedback notification) through Brevo.
+// Emails admin@spoovio.com when someone leaves feedback (About page).
+//
+// The email is built from the saved row in public.feedback, never from what
+// the caller sends, so nobody can use this to send made-up emails. Each
+// feedback row is emailed at most once (feedback.notified_at), only within 10
+// minutes of being saved, and at most MAX_PER_HOUR emails go out per hour.
+// Feedback beyond that is still saved and visible on the admin page.
+//
+// Body: { feedbackId } or the older { templateName, templateData: { message } }.
 // Required secret: BREVO_API_KEY (see ../_shared/brevo.ts)
 
-// Generate a cryptographically random 32-byte hex token
-function generateToken(): string {
-  const bytes = new Uint8Array(32)
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
+const MAX_PER_HOUR = 20
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
 }
 
-// Auth: verify the caller is a fully authenticated (non-anonymous) user.
-// Internal callers can bypass via the x-internal-auth header matching CRON_AUTH_TOKEN.
-
 Deno.serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders })
-  }
+  if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
-  // Authenticate caller — either an internal cron/server call OR a real signed-in user.
-  const internalToken = Deno.env.get('CRON_AUTH_TOKEN')
-  const internalHeader = req.headers.get('x-internal-auth')
-  const isInternal = !!internalToken && internalHeader === internalToken
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON in request body' }, 400)
 
-  if (!isInternal) {
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader?.startsWith('Bearer ')) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    const authClient = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: authHeader } } }
-    )
-    const { data: userData, error: userErr } = await authClient.auth.getUser()
-    if (userErr || !userData?.user || (userData.user as any).is_anonymous) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-  }
-
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-
-  if (!supabaseUrl || !supabaseServiceKey) {
-    console.error('Missing required environment variables')
-    return new Response(
-      JSON.stringify({ error: 'Server configuration error' }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  // Parse request body
-  let templateName: string
-  let recipientEmail: string
-  let idempotencyKey: string
-  let messageId: string
-  let templateData: Record<string, any> = {}
-  try {
-    const body = await req.json()
-    templateName = body.templateName || body.template_name
-    recipientEmail = body.recipientEmail || body.recipient_email
-    messageId = crypto.randomUUID()
-    idempotencyKey = body.idempotencyKey || body.idempotency_key || messageId
-    if (body.templateData && typeof body.templateData === 'object') {
-      templateData = body.templateData
-    }
-  } catch {
-    return new Response(
-      JSON.stringify({ error: 'Invalid JSON in request body' }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  if (!templateName) {
-    return new Response(
-      JSON.stringify({ error: 'templateName is required' }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  // 1. Look up template from registry (early — needed to resolve recipient)
+  const templateName = body.templateName || body.template_name || 'feedback-notification'
+  if (templateName !== 'feedback-notification') return json({ error: 'Unknown template' }, 404)
   const template = TEMPLATES[templateName]
 
-  if (!template) {
-    console.error('Template not found in registry', { templateName })
-    return new Response(
-      JSON.stringify({
-        error: `Template '${templateName}' not found. Available: ${Object.keys(TEMPLATES).join(', ')}`,
-      }),
-      {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  // Resolve effective recipient: template-level `to` takes precedence over
-  // the caller-provided recipientEmail. This allows notification templates
-  // to always send to a fixed address (e.g., site owner from env var).
-  const effectiveRecipient = template.to || recipientEmail
-
-  if (!effectiveRecipient) {
-    return new Response(
-      JSON.stringify({
-        error: 'recipientEmail is required (unless the template defines a fixed recipient)',
-      }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  // Create Supabase client with service role (bypasses RLS)
-  const supabase = createClient(supabaseUrl, supabaseServiceKey)
-
-  // 2. Check suppression list (fail-closed: if we can't verify, don't send)
-  const { data: suppressed, error: suppressionError } = await supabase
-    .from('suppressed_emails')
-    .select('id')
-    .eq('email', effectiveRecipient.toLowerCase())
-    .maybeSingle()
-
-  if (suppressionError) {
-    console.error('Suppression check failed — refusing to send', {
-      error: suppressionError,
-      effectiveRecipient,
-    })
-    return new Response(
-      JSON.stringify({ error: 'Failed to verify suppression status' }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  if (suppressed) {
-    // Log the suppressed attempt
-    await supabase.from('email_send_log').insert({
-      message_id: messageId,
-      template_name: templateName,
-      recipient_email: effectiveRecipient,
-      status: 'suppressed',
-    })
-
-    console.log('Email suppressed', { effectiveRecipient, templateName })
-    return new Response(
-      JSON.stringify({ success: false, reason: 'email_suppressed' }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  // 3. Get or create unsubscribe token (one token per email address)
-  const normalizedEmail = effectiveRecipient.toLowerCase()
-  let unsubscribeToken: string
-
-  // Check for existing token for this email
-  const { data: existingToken, error: tokenLookupError } = await supabase
-    .from('email_unsubscribe_tokens')
-    .select('token, used_at')
-    .eq('email', normalizedEmail)
-    .maybeSingle()
-
-  if (tokenLookupError) {
-    console.error('Token lookup failed', {
-      error: tokenLookupError,
-      email: normalizedEmail,
-    })
-    await supabase.from('email_send_log').insert({
-      message_id: messageId,
-      template_name: templateName,
-      recipient_email: effectiveRecipient,
-      status: 'failed',
-      error_message: 'Failed to look up unsubscribe token',
-    })
-    return new Response(
-      JSON.stringify({ error: 'Failed to prepare email' }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  if (existingToken && !existingToken.used_at) {
-    // Reuse existing unused token
-    unsubscribeToken = existingToken.token
-  } else if (!existingToken) {
-    // Create new token — upsert handles concurrent inserts gracefully
-    unsubscribeToken = generateToken()
-    const { error: tokenError } = await supabase
-      .from('email_unsubscribe_tokens')
-      .upsert(
-        { token: unsubscribeToken, email: normalizedEmail },
-        { onConflict: 'email', ignoreDuplicates: true }
-      )
-
-    if (tokenError) {
-      console.error('Failed to create unsubscribe token', {
-        error: tokenError,
-      })
-      await supabase.from('email_send_log').insert({
-        message_id: messageId,
-        template_name: templateName,
-        recipient_email: effectiveRecipient,
-        status: 'failed',
-        error_message: 'Failed to create unsubscribe token',
-      })
-      return new Response(
-        JSON.stringify({ error: 'Failed to prepare email' }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        }
-      )
-    }
-
-    // If another request raced us, our upsert was silently ignored.
-    // Re-read to get the actual stored token.
-    const { data: storedToken, error: reReadError } = await supabase
-      .from('email_unsubscribe_tokens')
-      .select('token')
-      .eq('email', normalizedEmail)
-      .maybeSingle()
-
-    if (reReadError || !storedToken) {
-      console.error('Failed to read back unsubscribe token after upsert', {
-        error: reReadError,
-        email: normalizedEmail,
-      })
-      await supabase.from('email_send_log').insert({
-        message_id: messageId,
-        template_name: templateName,
-        recipient_email: effectiveRecipient,
-        status: 'failed',
-        error_message: 'Failed to confirm unsubscribe token storage',
-      })
-      return new Response(
-        JSON.stringify({ error: 'Failed to prepare email' }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        }
-      )
-    }
-    unsubscribeToken = storedToken.token
-  } else {
-    // Token exists but is already used — email should have been caught by suppression check above.
-    // This is a safety fallback; log and skip sending.
-    console.warn('Unsubscribe token already used but email not suppressed', {
-      email: normalizedEmail,
-    })
-    await supabase.from('email_send_log').insert({
-      message_id: messageId,
-      template_name: templateName,
-      recipient_email: effectiveRecipient,
-      status: 'suppressed',
-      error_message:
-        'Unsubscribe token used but email missing from suppressed list',
-    })
-    return new Response(
-      JSON.stringify({ success: false, reason: 'email_suppressed' }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
-  }
-
-  // 4. Render React Email template to HTML and plain text
-  const html = await renderAsync(
-    React.createElement(template.component, templateData)
-  )
-  const plainText = await renderAsync(
-    React.createElement(template.component, templateData),
-    { plainText: true }
-  )
-
-  // Resolve subject — supports static string or dynamic function
-  const resolvedSubject =
-    typeof template.subject === 'function'
-      ? template.subject(templateData)
-      : template.subject
-
-  // 5. Send through Brevo, with a one-click unsubscribe link in the headers.
-  const unsubscribeUrl = `${supabaseUrl}/functions/v1/handle-email-unsubscribe?token=${unsubscribeToken}`
-  try {
-    await sendWithBrevo({
-      to: effectiveRecipient,
-      subject: resolvedSubject,
-      html,
-      text: plainText,
-      headers: {
-        'List-Unsubscribe': `<${unsubscribeUrl}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-        'X-Idempotency-Key': idempotencyKey,
-      },
-      tags: ['transactional', templateName],
-    })
-  } catch (err) {
-    console.error('Failed to send email', { err: String(err), templateName, effectiveRecipient })
-    await supabase.from('email_send_log').insert({
-      message_id: messageId,
-      template_name: templateName,
-      recipient_email: effectiveRecipient,
-      status: 'failed',
-      error_message: String(err).slice(0, 500),
-    })
-    return new Response(JSON.stringify({ error: 'Failed to send email' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
-
-  await supabase.from('email_send_log').insert({
-    message_id: messageId,
-    template_name: templateName,
-    recipient_email: effectiveRecipient,
-    status: 'sent',
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
   })
 
-  console.log('Transactional email sent', { templateName, effectiveRecipient })
+  // 1. Find the saved feedback this request is about.
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+  const feedbackId = typeof body.feedbackId === 'string' ? body.feedbackId : null
+  const message = typeof body.templateData?.message === 'string' ? body.templateData.message.trim() : ''
+  let query = admin
+    .from('feedback')
+    .select('id, email, user_id, message, created_at')
+    .is('notified_at', null)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (feedbackId) query = query.eq('id', feedbackId)
+  else if (message) query = query.eq('message', message)
+  else return json({ error: 'feedbackId is required' }, 400)
 
-  return new Response(
-    JSON.stringify({ success: true }),
-    {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    }
-  )
+  const { data: rows, error: findError } = await query
+  if (findError) {
+    console.error('feedback lookup failed', findError.message)
+    return json({ error: 'Could not send the notification' }, 500)
+  }
+  const row = rows?.[0]
+  if (!row) return json({ success: false, reason: 'not_found' }, 404)
+
+  // 2. Hourly cap.
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+  const { count, error: countError } = await admin
+    .from('feedback')
+    .select('id', { count: 'exact', head: true })
+    .gte('notified_at', hourAgo)
+  if (countError) {
+    console.error('rate check failed', countError.message)
+    return json({ error: 'Could not send the notification' }, 500)
+  }
+  if ((count ?? 0) >= MAX_PER_HOUR) {
+    console.warn('feedback email skipped: hourly limit reached', { id: row.id })
+    return json({ success: false, reason: 'rate_limited' }, 429)
+  }
+
+  // 3. Claim the row so it's only emailed once.
+  const { data: claimed, error: claimError } = await admin
+    .from('feedback')
+    .update({ notified_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .is('notified_at', null)
+    .select('id')
+  if (claimError) {
+    console.error('could not mark feedback as notified', claimError.message)
+    return json({ error: 'Could not send the notification' }, 500)
+  }
+  if (!claimed?.length) return json({ success: false, reason: 'already_sent' })
+
+  // 4. Render from the saved row and send.
+  const templateData = {
+    message: String(row.message ?? '').slice(0, 2000),
+    fromEmail: row.email ? `${row.email} (as typed by the sender)` : 'anonymous',
+    userId: row.user_id ?? undefined,
+    submittedAt: row.created_at,
+  }
+  const element = React.createElement(template.component, templateData)
+  const html = await renderAsync(element)
+  const text = await renderAsync(element, { plainText: true })
+  const subject = 'New Ledepost feedback'
+
+  try {
+    await sendWithBrevo({ to: template.to!, subject, html, text, tags: ['transactional', templateName] })
+  } catch (err) {
+    console.error('Failed to send feedback email', { id: row.id, err: String(err) })
+    // Let a retry try again.
+    await admin.from('feedback').update({ notified_at: null }).eq('id', row.id)
+    return json({ error: 'Failed to send email' }, 500)
+  }
+
+  console.log('Feedback email sent', { id: row.id })
+  return json({ success: true })
 })

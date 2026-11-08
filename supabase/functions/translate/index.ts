@@ -8,6 +8,14 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 // 2. DeepL (when DEEPL_API_KEY is set) for anything not cached.
 // 3. LibreTranslate public instances as a backup, e.g. when DeepL is down or
 //    its character allowance has run out.
+//
+// Daily limits (counted only for text that isn't cached yet, in
+// public.translate_usage; visitors are told apart by a hash of their IP):
+//   TRANSLATE_VISITOR_DAILY_CHARS  (default 60000) – all new text per visitor;
+//                                  over it the visitor gets "try again tomorrow".
+//   DEEPL_VISITOR_DAILY_CHARS      (default 20000) – DeepL text per visitor.
+//   DEEPL_DAILY_CHARS              (default 150000) – DeepL text for everyone.
+//   Over a DeepL limit the text goes to LibreTranslate instead.
 
 const LIBRE_DEFAULT_ENDPOINT = "https://translate.disroot.org";
 const LIBRE_FALLBACK_ENDPOINTS = ["https://lt.vern.cc", "https://translate.terraprint.co"];
@@ -37,8 +45,18 @@ const DEEPL_CODE_MAP: Record<string, string> = {
 const MAX_TEXTS = 10;
 const MAX_CHARS = 5000;
 
+function envInt(name: string, fallback: number): number {
+  const n = Number(Deno.env.get(name));
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+const VISITOR_DAILY = envInt("TRANSLATE_VISITOR_DAILY_CHARS", 60_000);
+const DEEPL_VISITOR_DAILY = envInt("DEEPL_VISITOR_DAILY_CHARS", 20_000);
+const DEEPL_DAILY = envInt("DEEPL_DAILY_CHARS", 150_000);
+
 type Item = { text: string; source: string };
 type Provider = "deepl" | "libretranslate";
+// deno-lint-ignore no-explicit-any
+type Admin = any;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -50,6 +68,26 @@ function json(body: unknown, status = 200) {
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function clientIp(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return fwd || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
+}
+
+// Counts `chars` against a daily limit. If the counter can't be reached we
+// allow the request rather than break translation for everyone.
+async function take(admin: Admin, bucket: string, chars: number, limit: number): Promise<boolean> {
+  const { data, error } = await admin.rpc("translate_usage_take", {
+    _bucket: bucket,
+    _chars: chars,
+    _limit: limit,
+  });
+  if (error) {
+    console.error("usage counter unavailable", error.message);
+    return true;
+  }
+  return data === true;
 }
 
 // ---------- DeepL ----------
@@ -197,18 +235,26 @@ Deno.serve(async (req: Request) => {
   let provider: Provider | "cache" = "cache";
   if (missing.length > 0) {
     const toTranslate = missing.map((m) => m.text);
+    const chars = toTranslate.reduce((n, t) => n + t.length, 0);
+    const visitor = await sha256(`ledepost-visitor:${clientIp(req)}`);
+
+    if (!(await take(supabase, `v:${visitor}`, chars, VISITOR_DAILY))) {
+      return json({ error: "Daily translation limit reached. Please try again tomorrow." }, 429);
+    }
+
     let translated: Item[] | null = null;
-    const errors: string[] = [];
 
     const deeplKey = Deno.env.get("DEEPL_API_KEY");
-    if (deeplKey) {
+    const deeplAllowed =
+      !!deeplKey &&
+      (await take(supabase, `d:${visitor}`, chars, DEEPL_VISITOR_DAILY)) &&
+      (await take(supabase, "d:__all__", chars, DEEPL_DAILY));
+    if (deeplKey && deeplAllowed) {
       try {
         translated = await translateWithDeepL(toTranslate, target, deeplKey);
         provider = "deepl";
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        console.error(msg);
-        errors.push(msg);
+        console.error(e instanceof Error ? e.message : String(e));
       }
     }
     if (!translated) {
@@ -216,11 +262,11 @@ Deno.serve(async (req: Request) => {
         translated = await translateWithLibre(toTranslate, target);
         provider = "libretranslate";
       } catch (e) {
-        errors.push(e instanceof Error ? e.message : String(e));
+        console.error(e instanceof Error ? e.message : String(e));
       }
     }
     if (!translated) {
-      return json({ error: "All translation providers failed", details: errors.join(" | ") }, 502);
+      return json({ error: "Translation is unavailable right now. Please try again later." }, 502);
     }
 
     const byHash = new Map(missing.map((m, i) => [m.hash, translated![i]]));

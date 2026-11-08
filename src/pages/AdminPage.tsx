@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
-import { formatDate, cn } from "@/lib/utils";
+import { formatDate, cn, safeUrl } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 import LedepostLogo from "@/components/LedepostLogo";
 
@@ -250,7 +250,7 @@ export default function AdminPage() {
           {submissions.map((s) => (
             <div key={s.id} className="p-4 rounded border border-border">
               <div className="font-semibold text-sm">{s.name}</div>
-              <a href={s.website} target="_blank" rel="noreferrer" className="text-xs text-primary break-all">{s.website}</a>
+              <a href={safeUrl(s.website)} target="_blank" rel="noreferrer" className="text-xs text-primary break-all">{s.website}</a>
               <div className="text-xs text-muted-foreground mt-1">Contact: {s.contact_email}</div>
               {s.location && <div className="text-xs text-muted-foreground">Location: {s.location}</div>}
               {s.notes && <p className="text-sm mt-2">{s.notes}</p>}

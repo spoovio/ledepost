@@ -20,7 +20,6 @@ const ClaimPage = lazy(() => import("./pages/ClaimPage"));
 const NewsroomAdminPage = lazy(() => import("./pages/NewsroomAdminPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
 
 import BottomNav from "./components/BottomNav";
 import DesktopTopBar from "./components/DesktopTopBar";
@@ -66,7 +65,6 @@ const App = () => (
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
-              <Route path="/unsubscribe" element={<UnsubscribePage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>

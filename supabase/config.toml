@@ -1,15 +1,25 @@
 project_id = "rnjnkhsngbsniankdilc"
 
+# verify_jwt = false means Supabase lets the request through and the function
+# checks who is calling itself (a signed-in user, the cron password, or a
+# webhook signature). Keep this list in step with the live settings, because
+# the deploy workflow applies it.
 [functions]
+  [functions.add-curated-story]
+    verify_jwt = false
   [functions.auth-email-hook]
     verify_jwt = false
-  [functions.handle-email-unsubscribe]
+  [functions.confirm-newsroom-claim]
+    verify_jwt = false
+  [functions.delete-account]
+    verify_jwt = true
+  [functions.prune-dead-stories]
     verify_jwt = false
   [functions.scrape-newsrooms]
     verify_jwt = false
-  [functions.send-push-notifications]
-    verify_jwt = false
   [functions.send-transactional-email]
+    verify_jwt = true
+  [functions.transfer-newsroom]
     verify_jwt = true
   [functions.translate]
     verify_jwt = false

@@ -10,7 +10,6 @@ import {
   Section,
   Text,
 } from 'npm:@react-email/components@0.0.22'
-import { EmailLogo } from '../email-templates/logo.tsx'
 import type { TemplateEntry } from './registry.ts'
 
 interface Props {
@@ -23,10 +22,9 @@ interface Props {
 const FeedbackNotification = ({ message, fromEmail, userId, submittedAt }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>New Ledepost feedback{fromEmail ? ` from ${fromEmail}` : ''}</Preview>
+    <Preview>New Ledepost feedback</Preview>
     <Body style={main}>
       <Container style={container}>
-        <EmailLogo />
         <Heading style={h1}>New feedback received</Heading>
         <Text style={muted}>Someone just submitted feedback on Ledepost.</Text>
 
@@ -59,8 +57,7 @@ const FeedbackNotification = ({ message, fromEmail, userId, submittedAt }: Props
 
 export const template = {
   component: FeedbackNotification,
-  subject: (data: Record<string, any>) =>
-    `New Ledepost feedback${data?.fromEmail ? ` from ${data.fromEmail}` : ''}`,
+  subject: 'New Ledepost feedback',
   displayName: 'Ledepost Feedback',
   to: 'admin@spoovio.com',
   previewData: {

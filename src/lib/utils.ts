@@ -5,18 +5,30 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function addUtm(url: string, source: string): string {
+/**
+ * The address if it's an http(s) web link, otherwise undefined. Use it for any
+ * link that comes from the database, so a `javascript:` or `data:` link can
+ * never run code on ledepost.com.
+ */
+export function safeUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
   try {
-    const u = new URL(url);
-    // Always set our utm_source so click attribution is reliable, even if
-    // the publisher already appended their own utm_source upstream.
-    u.searchParams.set("utm_source", source);
-    return u.toString();
+    const u = new URL(url.trim());
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : undefined;
   } catch {
-    // Fallback for non-absolute URLs: append manually.
-    const sep = url.includes("?") ? "&" : "?";
-    return `${url}${sep}utm_source=${encodeURIComponent(source)}`;
+    return undefined;
   }
+}
+
+/** Adds utm_source to a story link. Returns "" for anything that isn't an http(s) link. */
+export function addUtm(url: string, source: string): string {
+  const safe = safeUrl(url);
+  if (!safe) return "";
+  const u = new URL(safe);
+  // Always set our utm_source so click attribution is reliable, even if
+  // the publisher already appended their own utm_source upstream.
+  u.searchParams.set("utm_source", source);
+  return u.toString();
 }
 
 // Format a date as dd/mm/yyyy across the app.

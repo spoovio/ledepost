@@ -10,7 +10,7 @@ on:
         description: "Function names to deploy, separated by spaces"
         required: true
         type: string
-        default: "auth-email-hook send-transactional-email handle-email-unsubscribe"
+        default: "translate"
 
 jobs:
   deploy:

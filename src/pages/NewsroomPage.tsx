@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import SummaryDialog from "@/components/SummaryDialog";
 import TranslatedText from "@/components/TranslatedText";
-import { formatDate, cn } from "@/lib/utils";
+import { formatDate, cn, safeUrl } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 import { resizedImageUrl } from "@/lib/images";
 import { shareStoryLink } from "@/lib/share";
@@ -148,20 +148,20 @@ export default function NewsroomPage() {
             {isFollowing ? "Following" : "Follow"}
           </Button>
           <Button variant="outline" className="w-full gap-1.5" asChild>
-            <a href={newsroom.website} target="_blank" rel="noopener noreferrer">
+            <a href={safeUrl(newsroom.website)} target="_blank" rel="noopener noreferrer">
               Visit website <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </Button>
           {links.newsletter && (
             <Button variant="outline" className="w-full gap-1.5" asChild>
-              <a href={links.newsletter} target="_blank" rel="noopener noreferrer">
+              <a href={safeUrl(links.newsletter)} target="_blank" rel="noopener noreferrer">
                 <Mail className="w-3.5 h-3.5" /> Newsletter
               </a>
             </Button>
           )}
           {links.support && (
             <Button variant="outline" className="w-full gap-1.5" asChild>
-              <a href={links.support} target="_blank" rel="noopener noreferrer">
+              <a href={safeUrl(links.support)} target="_blank" rel="noopener noreferrer">
                 <HeartHandshake className="w-3.5 h-3.5" /> Support us
               </a>
             </Button>
@@ -173,7 +173,7 @@ export default function NewsroomPage() {
             {SOCIAL_PLATFORMS.filter((p) => links.social[p.key]).map((p) => (
               <li key={p.key}>
                 <a
-                  href={links.social[p.key]}
+                  href={safeUrl(links.social[p.key])}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={p.label}
@@ -284,7 +284,7 @@ export default function NewsroomPage() {
               <h3 className="font-heading font-semibold text-sm mb-1">{u.title}</h3>
               <p className="text-sm mb-2">{u.body}</p>
               {u.link_url && (
-                <a href={u.link_url} target="_blank" rel="noreferrer" className="text-xs text-primary inline-flex items-center gap-1">
+                <a href={safeUrl(u.link_url)} target="_blank" rel="noreferrer" className="text-xs text-primary inline-flex items-center gap-1">
                   Open link <ExternalLink className="w-3 h-3" />
                 </a>
               )}

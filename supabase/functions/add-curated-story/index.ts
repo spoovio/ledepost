@@ -1,7 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-
+import { publicWebUrl, safeFetch } from "../_shared/safe-fetch.ts";
 
 function normalizeUrl(input: string): string {
   try {
@@ -26,9 +25,9 @@ function slugify(s: string): string {
 
 const HTML_ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
-  ldquo: "\u201C", rdquo: "\u201D", lsquo: "\u2018", rsquo: "\u2019",
-  hellip: "\u2026", mdash: "\u2014", ndash: "\u2013",
-  laquo: "\u00AB", raquo: "\u00BB",
+  ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’",
+  hellip: "…", mdash: "—", ndash: "–",
+  laquo: "«", raquo: "»",
 };
 function decodeHtmlEntities(s: string): string {
   if (!s) return s;
@@ -48,7 +47,6 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    
 
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -60,9 +58,10 @@ Deno.serve(async (req: Request) => {
     const newsroomId = body?.newsroom_id as string | undefined;
     const rawUrl = body?.url as string | undefined;
     if (!newsroomId || !rawUrl) return json({ error: "newsroom_id and url required" }, 400);
-    let parsed: URL;
-    try { parsed = new URL(rawUrl); } catch { return json({ error: "Invalid URL" }, 400); }
-
+    // Only public web pages: no javascript: links, no private or internal addresses.
+    if (!publicWebUrl(rawUrl)) {
+      return json({ error: "Please paste the story's web address, starting with https://" }, 400);
+    }
 
     const admin = createClient(supabaseUrl, serviceKey);
 
@@ -76,6 +75,7 @@ Deno.serve(async (req: Request) => {
     if (!membership) return json({ error: "Not a newsroom owner" }, 403);
 
     const normalized = normalizeUrl(rawUrl);
+    const parsed = new URL(normalized);
 
     // Dedupe — check existing stories for this normalized URL
     const { data: existing } = await admin
@@ -95,8 +95,7 @@ Deno.serve(async (req: Request) => {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(normalized, {
-        redirect: "follow",
+      const res = await safeFetch(normalized, {
         signal: controller.signal,
         headers: {
           "User-Agent":
@@ -143,7 +142,10 @@ Deno.serve(async (req: Request) => {
         /<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i,
       ]);
       if (rawImage) {
-        try { image = new URL(rawImage, normalized).toString(); } catch { image = rawImage; }
+        try {
+          const abs = new URL(rawImage, normalized);
+          if (abs.protocol === "https:" || abs.protocol === "http:") image = abs.toString();
+        } catch { /* ignore bad image addresses */ }
       }
 
       const datePatterns = [
