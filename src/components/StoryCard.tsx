@@ -1,4 +1,4 @@
-import { Bookmark, UserPlus, UserCheck, Loader2, Lock, Share2, Languages, Star } from "lucide-react";
+import { Bookmark, UserPlus, UserCheck, Loader2, Lock, Share2, Languages, Star, MapPin } from "lucide-react";
 import { useMustReads } from "@/hooks/useMustReads";
 import { useStoryImage } from "@/lib/images";
 import { Link } from "react-router-dom";
@@ -149,15 +149,24 @@ export default function StoryCard({ story, isBookmarked, isFollowing, onBookmark
           </div>
           {/* Newsroom name — clickable */}
           {newsroom && (
-            <Link
-              to={`/newsroom/${newsroom.id}`}
-              className="absolute bottom-3 left-3 bg-background/85 backdrop-blur-sm px-2.5 py-1 border border-border hover:border-primary transition-colors flex items-center justify-center gap-1.5"
-            >
-              <span className="text-[10px] tracking-[0.2em] uppercase text-primary" style={{ marginRight: "-0.2em" }}>
-                {newsroom.name}
-              </span>
-              {newsroom.isPaywalled && <Lock className="w-3 h-3 text-primary" aria-label="Paywalled" />}
-            </Link>
+            <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1">
+              <Link
+                to={`/newsroom/${newsroom.id}`}
+                className="bg-background/85 backdrop-blur-sm px-2.5 py-1 border border-border hover:border-primary transition-colors flex items-center justify-center gap-1.5"
+              >
+                <span className="text-[10px] tracking-[0.2em] uppercase text-primary" style={{ marginRight: "-0.2em" }}>
+                  {newsroom.name}
+                </span>
+                {newsroom.isPaywalled && <Lock className="w-3 h-3 text-primary" aria-label="Paywalled" />}
+              </Link>
+              {newsroom.location && (
+                <p className="flex items-center gap-1 text-[11px] text-foreground/80 [text-shadow:0_1px_2px_rgb(0_0_0/0.7)]">
+                  <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Location: </span>
+                  {newsroom.location}
+                </p>
+              )}
+            </div>
           )}
         </div>
 

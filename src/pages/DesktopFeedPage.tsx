@@ -657,6 +657,7 @@ export default function DesktopFeedPage() {
                     key={story.id}
                     story={story}
                     newsroomName={nr?.name ?? ""}
+                    newsroomLocation={nr?.location ?? ""}
                     paywalled={!!nr?.isPaywalled}
                     isBookmarked={userData.isBookmarked(story.id)}
                     isFollowing={userData.isFollowing(story.newsroomId)}
@@ -706,6 +707,7 @@ export default function DesktopFeedPage() {
 function StoryGridCard({
   story,
   newsroomName,
+  newsroomLocation,
   paywalled,
   isBookmarked,
   isFollowing,
@@ -719,6 +721,7 @@ function StoryGridCard({
 }: {
   story: Story;
   newsroomName: string;
+  newsroomLocation: string;
   paywalled: boolean;
   isBookmarked: boolean;
   isFollowing: boolean;
@@ -829,6 +832,13 @@ function StoryGridCard({
           </Link>
           {paywalled && <Lock className="w-3 h-3 text-primary shrink-0" aria-label="Paywalled" />}
         </div>
+        {newsroomLocation && (
+          <p className="-mt-1 mb-2 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Location: </span>
+            {newsroomLocation}
+          </p>
+        )}
         <h2
           onClick={onOpen}
           className="font-heading font-semibold text-[18px] leading-[1.2] text-foreground mb-2 cursor-pointer hover:text-primary transition-colors line-clamp-3"
