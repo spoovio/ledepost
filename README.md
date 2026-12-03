@@ -8,7 +8,7 @@ Ledepost collects the latest stories published by independent investigative news
 
 ```
 Browser (React SPA)  ──►  Supabase
-  Codeberg Pages            ├─ Postgres + row-level security (all app data)
+  GitHub Pages              ├─ Postgres + row-level security (all app data)
   ledepost.com              ├─ Auth (accounts, email confirmation)
                             ├─ Edge Functions (Deno): scraping, translation, email
                             └─ pg_cron: scraping, link checks, retention
@@ -30,7 +30,7 @@ There is no application server. The site is a static build. It talks to Supabase
 | Backend | Supabase: Postgres, Auth, Edge Functions (Deno), pg_cron, pg_net |
 | Email | Brevo transactional API, templates in React Email |
 | Translation | DeepL API, with LibreTranslate public instances as backup; results cached in `public.translations` |
-| Hosting | Codeberg Pages (git-pages), built by Forgejo Actions |
+| Hosting | GitHub Pages, built by GitHub Actions |
 
 ## Repository layout
 
@@ -42,12 +42,12 @@ src/
   lib/              Helpers (translation client, social links, profile rules, retention, locations, search, sharing)
   integrations/supabase/
                     Supabase client and generated database types (types.ts)
-public/             Static files copied as-is (icons, manifest, _redirects, sitemap, robots)
+public/             Static files copied as-is (icons, manifest, sitemap, robots)
 supabase/
   migrations/       SQL migrations, applied in filename order
   functions/        Edge Functions (one folder each) and _shared code
   config.toml       Per-function settings (e.g. verify_jwt)
-.forgejo/workflows/ CI: site deploy and manual function deploy
+.github/workflows/  CI: site deploy and manual function deploy
 ```
 
 ## Local development
@@ -158,13 +158,13 @@ Emails are sent from `noreply@ledepost.com`, which must stay an authenticated do
 
 ## CI/CD
 
-**Site** (`.forgejo/workflows/deploy.yml`): runs on every push to `main`. Executes `npm ci && npm run build` and publishes `dist/` with `git-pages/action` to `ledepost.com` and `test.ledepost.com`. It also publishes a one-file site to `www.ledepost.com` that 301-redirects to the apex. `public/_redirects` (`/* /index.html 200`) provides the SPA fallback for deep links.
+**Site** (`.github/workflows/deploy.yml`): runs on every push to `main`. Executes `npm ci && npm run build`, copies `dist/index.html` to `dist/404.html` (the SPA fallback for deep links, since GitHub Pages has no rewrite rules) and publishes `dist/` to GitHub Pages. The custom domain `ledepost.com` is set in Settings → Pages; GitHub redirects `www.ledepost.com` to it.
 
-**Edge Functions** (`.forgejo/workflows/deploy-functions.yml`): manual (`workflow_dispatch`). Takes a space-separated list of function names and runs `supabase functions deploy <fn> --project-ref … --use-api` for each. Requires the repository secret `SUPABASE_ACCESS_TOKEN`. The JWT setting of each function comes from `supabase/config.toml`; any function not listed there is deployed with JWT verification on, so keep the list complete.
+**Edge Functions** (`.github/workflows/deploy-functions.yml`): manual (`workflow_dispatch`). Takes a space-separated list of function names and runs `supabase functions deploy <fn> --project-ref … --use-api` for each. Requires the repository secret `SUPABASE_ACCESS_TOKEN`. The JWT setting of each function comes from `supabase/config.toml`; any function not listed there is deployed with JWT verification on, so keep the list complete.
 
 **Database**: migrations are not applied by CI. Apply new files in `supabase/migrations` with the Supabase CLI (`supabase db push`) or by running them in the SQL editor, in filename order.
 
-Codeberg's hosted Actions runners require the repository to be public and under a free licence.
+GitHub Pages on a free account requires the repository to be public.
 
 ## Hosting and DNS
 
@@ -172,11 +172,12 @@ DNS is managed at Papaki.
 
 | Record | Value |
 |---|---|
-| `ledepost.com` A / AAAA | `217.197.84.141` / `2a0a:4580:103f:c0de::2` (Codeberg Pages) |
-| `www`, `test` CNAME | `codeberg.page` |
-| `_git-pages-forge-allowlist[.www\|.test]` TXT | `https://codeberg.org/spoovio/ledepost.git` |
+| `ledepost.com` A | `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` (GitHub Pages) |
+| `ledepost.com` AAAA | `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153` |
+| `www` CNAME | `spoovio.github.io` |
+| `_github-pages-challenge-spoovio` TXT | GitHub domain verification |
 
-Codeberg may change the Pages addresses; watch their announcements. Codeberg Pages doesn't allow custom `Cache-Control` headers, so long-lived caching relies on Vite's hashed asset filenames, and icons are renamed when they change.
+GitHub Pages doesn't allow custom `Cache-Control` headers, so long-lived caching relies on Vite's hashed asset filenames, and icons are renamed when they change.
 
 ## Images and privacy
 

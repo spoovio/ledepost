@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { usePrototypeBanner } from "@/hooks/usePrototypeBanner";
 
-const UPDATED = "8 November 2026";
+const UPDATED = "3 December 2026";
 const CONTACT = "ledepost@spoovio.com";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -122,7 +122,7 @@ export default function PrivacyPage() {
             <strong>Supabase</strong>: our database, sign-in and server functions, hosted in Stockholm, Sweden (EU).
           </li>
           <li>
-            <strong>Codeberg</strong>: hosts the website itself, in Germany (EU).
+            <strong>GitHub Pages</strong>: hosts the website itself. GitHub is owned by Microsoft and based in the USA.
           </li>
           <li>
             <strong>Brevo</strong>: sends our emails. It's based in France (EU) and receives your email address and the
